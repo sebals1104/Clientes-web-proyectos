@@ -47,9 +47,15 @@ const CacheApi = {
     return CacheApi.recordar(CacheApi.listas, 'categorias', () => Api.obtenerCategorias());
   },
 
-  // Devuelve los orígenes.
+  // Devuelve solo los orígenes que tienen recetas, sacados de todas las recetas (a-z).
   obtenerOrigenes() {
-    return CacheApi.recordar(CacheApi.listas, 'origenes', () => Api.obtenerOrigenes());
+    return CacheApi.recordar(CacheApi.listas, 'origenes', async () => {
+      const grupos = await Promise.all([...'abcdefghijklmnopqrstuvwxyz'].map(letra => Api.buscarPorLetra(letra)));
+      const recetas = grupos.flat();
+      CacheApi.guardarRecetas(recetas);
+      const nombres = new Set(recetas.map(receta => receta.strArea).filter(Boolean));
+      return [...nombres].sort((a, b) => a.localeCompare(b, 'es')).map(strArea => ({ strArea }));
+    });
   },
 
   // Devuelve los ingredientes.

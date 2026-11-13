@@ -69,9 +69,9 @@ const Api = {
     return Api.pedir('categories.php', 'categories', opciones);
   },
 
-  // Devuelve todos los orígenes.
-  obtenerOrigenes(opciones) {
-    return Api.pedir('list.php?a=list', 'meals', opciones);
+  // Devuelve las recetas completas cuyo nombre empieza con esa letra.
+  buscarPorLetra(letra, opciones) {
+    return Api.pedir(`search.php?f=${encodeURIComponent(letra)}`, 'meals', opciones);
   },
 
   // Devuelve todos los ingredientes.
