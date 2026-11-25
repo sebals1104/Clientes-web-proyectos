@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Bitácora — Control de mantenimiento de vehículos</title>
+  <meta name="description" content="Bitácora: controla el mantenimiento, los repuestos, el combustible y los gastos de tus vehículos.">
+  <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1216" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="saltar-contenido" href="#vista">Saltar al contenido</a>
+
+  <header class="cabecera">
+    <a class="cabecera__marca" href="#/dashboard">Bitácora</a>
+    <nav id="barra-navegacion" class="barra-navegacion" aria-label="Navegación principal"></nav>
+  </header>
+
+  <main id="vista" class="vista" tabindex="-1"></main>
+
+  <div id="anuncios" class="solo-lectores" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p class="aviso-sin-js">
+      Bitácora necesita JavaScript para funcionar. Actívalo en tu navegador y recarga la página.
+    </p>
+  </noscript>
+
+  <!-- Catálogo base: marcas, modelos y enums (fase 0) -->
+  <script src="js/catalog.js"></script>
+
+  <!--
+    Las capas de datos (js/data/), dominio (js/domain/), infraestructura
+    (js/core/), componentes (js/components/), vistas (js/views/) y el punto
+    de entrada (js/app.js) se conectan en las fases siguientes.
+  -->
+</body>
+</html>

@@ -1,0 +1,242 @@
+/* =====================================================================
+   BITÁCORA — Estilos base del shell (SPA)
+   Issue #46 · Fase 0
+
+   Aquí solo vive la estructura de la página: reinicio mínimo, cabecera,
+   barra de navegación y contenedor de vistas. Los estilos de tarjetas,
+   formularios, tablas y gráficos se agregan en las fases siguientes.
+
+   Regla: este archivo consume los tokens de `tokens.css`; no define
+   colores, tamaños ni sombras literales.
+   ===================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: var(--espacio-0);
+  min-height: 100vh;
+  background-color: var(--color-fondo);
+  color: var(--color-tinta);
+  font-family: var(--fuente-base);
+  font-size: var(--texto-base);
+  line-height: var(--interlineado-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: var(--espacio-0);
+  font-family: var(--fuente-titulos);
+  line-height: var(--interlineado-apretado);
+  letter-spacing: var(--espaciado-letras-titulo);
+  text-wrap: balance;
+}
+
+p {
+  margin: var(--espacio-0);
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--color-primario);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--color-primario-hover);
+}
+
+img,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background-color: var(--color-seleccion);
+  color: var(--color-tinta);
+}
+
+/* ---------------------------------------------------------------------
+   Accesibilidad
+   --------------------------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+  border-radius: var(--radio-xs);
+}
+
+/* Visible solo al enfocarse con teclado. */
+.saltar-contenido {
+  position: absolute;
+  top: var(--espacio-2);
+  left: var(--espacio-2);
+  z-index: var(--z-aviso);
+  padding: var(--espacio-2) var(--espacio-4);
+  background-color: var(--color-superficie);
+  color: var(--color-primario);
+  font-weight: var(--peso-semi);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-md);
+  transform: translateY(-200%);
+  transition: transform var(--mov-corta) var(--curva-estandar);
+}
+
+.saltar-contenido:focus {
+  transform: translateY(0);
+}
+
+/* Visible para lectores de pantalla, oculto en pantalla. */
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: var(--espacio-0);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------------
+   Cabecera y navegación
+   --------------------------------------------------------------------- */
+
+.cabecera {
+  position: sticky;
+  top: var(--espacio-0);
+  z-index: var(--z-cabecera);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-6);
+  min-height: var(--altura-cabecera);
+  padding: var(--espacio-3) var(--espacio-4);
+  background-color: var(--color-superficie);
+  border-bottom: 1px solid var(--color-borde);
+  box-shadow: var(--sombra-xs);
+}
+
+.cabecera__marca {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--espacio-2);
+  color: var(--color-tinta);
+  font-family: var(--fuente-titulos);
+  font-size: var(--texto-lg);
+  font-weight: var(--peso-fuerte);
+  letter-spacing: var(--espaciado-letras-titulo);
+  text-decoration: none;
+}
+
+.cabecera__marca:hover {
+  color: var(--color-primario);
+}
+
+.cabecera__marca::before {
+  content: "";
+  align-self: center;
+  width: 0.5rem;
+  height: 1.25rem;
+  background-color: var(--color-acento);
+  border-radius: var(--radio-circulo);
+}
+
+.barra-navegacion {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--espacio-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.barra-navegacion a {
+  flex: 0 0 auto;
+  padding: var(--espacio-2) var(--espacio-3);
+  color: var(--color-tinta-suave);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+  border-radius: var(--radio-md);
+  transition: background-color var(--mov-corta) var(--curva-estandar),
+              color var(--mov-corta) var(--curva-estandar);
+}
+
+.barra-navegacion a:hover {
+  background-color: var(--color-superficie-alt);
+  color: var(--color-tinta);
+}
+
+.barra-navegacion a[aria-current="page"] {
+  background-color: var(--color-primario-suave);
+  color: var(--color-primario);
+  font-weight: var(--peso-semi);
+}
+
+/* ---------------------------------------------------------------------
+   Contenedor de vistas
+   --------------------------------------------------------------------- */
+
+.vista {
+  width: 100%;
+  max-width: var(--ancho-contenido);
+  margin: var(--espacio-0) auto;
+  padding: var(--espacio-6) var(--espacio-4) var(--espacio-12);
+}
+
+.vista:focus {
+  outline: none;
+}
+
+/* Aviso cuando JavaScript está desactivado. */
+.aviso-sin-js {
+  max-width: var(--ancho-contenido);
+  margin: var(--espacio-6) auto;
+  padding: var(--espacio-4);
+  background-color: var(--color-aviso-suave);
+  color: var(--color-aviso);
+  border: 1px solid var(--color-aviso);
+  border-radius: var(--radio-md);
+  font-size: var(--texto-sm);
+}
+
+/* ---------------------------------------------------------------------
+   Adaptación a pantallas angostas
+   --------------------------------------------------------------------- */
+
+@media (max-width: 40rem) {
+  .cabecera {
+    position: static;
+    gap: var(--espacio-2);
+    padding: var(--espacio-3);
+  }
+
+  .vista {
+    padding: var(--espacio-4) var(--espacio-3) var(--espacio-10);
+  }
+}

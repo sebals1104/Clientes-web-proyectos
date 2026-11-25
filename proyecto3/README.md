@@ -15,9 +15,11 @@ de combustible y visualizar costos y rendimiento en un resumen con gráficos.
 
 ## Estado
 
-Andamiaje inicial. El trabajo está organizado en **issues** del repositorio
-(`#46` a `#73`), con etiqueta `proyecto-3`, repartidos equitativamente entre
-Sebastián Alsleben y Andrés Acure.
+Fase 0 completada: shell SPA (`index.html`), identidad visual con tema claro/oscuro
+(`css/tokens.css`), catálogo de marcas/modelos y enums (`js/catalog.js`) y Chart.js
+local y versionado (`vendor/chart.umd.js`). El resto del trabajo está organizado en
+**issues** del repositorio (`#46` a `#73`), con etiqueta `proyecto-3`, repartidos
+equitativamente entre Sebastián Alsleben y Andrés Acure.
 
 ## Estructura prevista
 
@@ -28,10 +30,11 @@ proyecto3/
     tokens.css          # identidad visual + tema claro/oscuro
     styles.css
   js/
+    catalog.js          # catálogo base de marcas/modelos y enums
     data/               # capa de datos (IndexedDB, LocalStorage, respaldo)
       db.js             # núcleo: apertura, stores, índices, transacciones
       vehicles.js services.js parts.js fuelLogs.js
-      prefs.js backup.js catalog.js
+      prefs.js backup.js
     domain/             # reglas y cálculos de negocio
       money.js odometer.js fuelEfficiency.js totals.js
     core/               # infraestructura de la SPA
