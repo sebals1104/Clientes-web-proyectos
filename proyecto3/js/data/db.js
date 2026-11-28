@@ -3,8 +3,8 @@
 // Versión base compartida: crea la base con sus cuatro stores e índices y
 // expone helpers de transacción y CRUD. Los stores de cada entidad usan estas
 // funciones; ninguna vista toca IndexedDB directamente.
-// El endurecimiento completo (QuotaExceededError, onblocked, versionchange) se
-// termina en el issue #48 de Sebastián; aquí se deja un manejo base de errores.
+// Endurecimiento completo: QuotaExceededError (sugiere respaldo), onblocked y
+// versionchange (avisa recargar y cierra conexión para no bloquear).
 const DB = {
   nombre: 'vehicle-maintenance',
   version: 1,
@@ -50,24 +50,34 @@ const DB = {
 
       solicitud.onsuccess = () => {
         DB.conexion = solicitud.result;
-        // Si otra pestaña pide una versión nueva, cerramos para no bloquearla.
+        // Si otra pestaña pide una versión nueva, cerramos para no bloquearla
+        // y emitimos un evento para notificar a la interfaz de usuario.
         DB.conexion.onversionchange = () => {
           DB.conexion.close();
+          DB.conexion = null;
+          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('db:versionchange', {
+              detail: { mensaje: 'La base de datos fue actualizada en otra pestaña. Por favor recarga la página.' }
+            }));
+          }
+        };
+        DB.conexion.onclose = () => {
           DB.conexion = null;
         };
         resolve(DB.conexion);
       };
+
       solicitud.onerror = () => reject(DB.errorDe(solicitud.error));
-      solicitud.onblocked = () => reject(new Error('Otra pestaña mantiene abierta una versión anterior de la base. Recarga la página.'));
+      solicitud.onblocked = () => reject(new Error('Otra pestaña mantiene abierta una versión anterior de la base de datos. Cierra las otras pestañas o recarga la página.'));
     });
   },
 
   // Convierte un error de IndexedDB en un mensaje claro.
   errorDe(error) {
-    if (error && error.name === 'QuotaExceededError') {
+    if (error && (error.name === 'QuotaExceededError' || error.name === 'QuotaExceeded')) {
       return new Error('No hay espacio de almacenamiento. Exporta un respaldo desde Ajustes y libera espacio.');
     }
-    return error || new Error('No se pudo acceder a la base de datos.');
+    return error instanceof Error ? error : (error && error.message ? new Error(error.message) : new Error('No se pudo acceder a la base de datos.'));
   },
 
   // Ejecuta `trabajo` dentro de una transacción sobre uno o varios stores.
@@ -122,6 +132,16 @@ const DB = {
   // Devuelve los objetos cuyo índice coincide con el valor.
   porIndice(store, indice, valor) {
     return DB.enTransaccion(store, 'readonly', stores => pedir(stores[store].index(indice).getAll(valor)));
+  },
+
+  // Devuelve la cantidad de registros en un store.
+  contar(store) {
+    return DB.enTransaccion(store, 'readonly', stores => pedir(stores[store].count()));
+  },
+
+  // Elimina todos los registros de un store.
+  limpiar(store) {
+    return DB.enTransaccion(store, 'readwrite', stores => pedir(stores[store].clear()));
   },
 
   // Elimina el objeto con ese id.
