@@ -3,7 +3,8 @@
 // Página principal con indicadores, cinco gráficos (Chart.js) y los últimos
 // registros. Tiene filtros de período (mes por defecto, trimestre, año o rango)
 // y de vehículo (uno o todos). Los totales se recalculan al abrir la vista y al
-// cambiar los filtros; los gráficos se destruyen al salir.
+// cambiar los filtros; los gráficos se destruyen al salir. Las configuraciones
+// de los gráficos viven en graficosResumen.js.
 class VistaResumen {
   constructor(contenedor, props = {}) {
     this.contenedor = contenedor;
@@ -29,7 +30,6 @@ class VistaResumen {
     raiz.className = 'vista-resumen';
     raiz.setAttribute('aria-labelledby', 'resumen-titulo');
 
-    // Cabecera con filtros.
     const titulo = document.createElement('h2');
     titulo.id = 'resumen-titulo';
     titulo.textContent = 'Resumen';
@@ -41,10 +41,10 @@ class VistaResumen {
     const periodo = document.createElement('select');
     periodo.className = 'resumen-filtros__periodo';
     periodo.setAttribute('aria-label', 'Período');
-    ['mes', 'trimestre', 'año', 'rango'].forEach(valor => {
+    [{ valor: 'mes', texto: 'Este mes' }, { valor: 'trimestre', texto: 'Este trimestre' }, { valor: 'año', texto: 'Este año' }, { valor: 'rango', texto: 'Rango personalizado' }].forEach(op => {
       const opcion = document.createElement('option');
-      opcion.value = valor;
-      opcion.textContent = { mes: 'Este mes', trimestre: 'Este trimestre', año: 'Este año', rango: 'Rango personalizado' }[valor];
+      opcion.value = op.valor;
+      opcion.textContent = op.texto;
       periodo.appendChild(opcion);
     });
 
@@ -67,17 +67,14 @@ class VistaResumen {
     filtros.append(periodo, desde, hasta, vehiculo);
     raiz.appendChild(filtros);
 
-    // Indicadores.
     const indicadores = document.createElement('div');
     indicadores.className = 'resumen-indicadores';
     raiz.appendChild(indicadores);
 
-    // Gráficos (cinco tarjetas).
     const graficas = document.createElement('div');
     graficas.className = 'resumen-graficas';
     raiz.appendChild(graficas);
 
-    // Últimos registros.
     const recientes = document.createElement('section');
     recientes.className = 'resumen-recientes';
     recientes.setAttribute('aria-labelledby', 'resumen-recientes-titulo');
@@ -93,15 +90,13 @@ class VistaResumen {
     this.elementos = { filtros, periodo, desde, hasta, vehiculo, indicadores, graficas, listaRecientes };
     this.contenedor.appendChild(raiz);
 
-    // Monta las cinco tarjetas de gráfico.
-    const definiciones = [
+    [
       { clave: 'g01', titulo: 'Gasto mensual por tipo' },
       { clave: 'g02', titulo: 'Distribución por categoría' },
       { clave: 'g03', titulo: 'Rendimiento de combustible' },
       { clave: 'g04', titulo: 'Costo por kilómetro' },
       { clave: 'g05', titulo: 'Comparativa entre vehículos' }
-    ];
-    definiciones.forEach(def => {
+    ].forEach(def => {
       const tarjeta = new ChartCard(graficas, { titulo: def.titulo });
       tarjeta.crear();
       this.componentes[def.clave] = tarjeta;
@@ -183,7 +178,7 @@ class VistaResumen {
     return tarjeta;
   }
 
-  // Crea un indicador de carga reutilizado al empezar.
+  // Indicador de carga mostrado al empezar.
   crearCarga() {
     const carga = document.createElement('div');
     carga.className = 'indicador indicador--carga';
@@ -209,18 +204,18 @@ class VistaResumen {
   // Pinta los cinco gráficos (cada uno con su estado vacío).
   pintarGraficos() {
     const p = this.periodoActual();
-    this.componentes.g01.dibujar(VistaResumen.graficoGastoMensual(this.datos, p), 'Sin gastos en este período.');
-    this.componentes.g02.dibujar(VistaResumen.graficoCategorias(this.datos, p), 'Sin servicios en este período.');
-    this.componentes.g03.dibujar(VistaResumen.graficoRendimiento(this.datos, p), this.estado.vehicleId == null ? 'Selecciona un vehículo para ver el rendimiento.' : 'Sin cargas suficientes para calcular el rendimiento.');
-    this.componentes.g04.dibujar(VistaResumen.graficoCostoKm(this.datos, p), 'Sin datos para calcular el costo por kilómetro.');
-    this.componentes.g05.dibujar(VistaResumen.graficoComparativa(this.datos, p), 'Sin vehículos con gastos en este período.');
+    this.componentes.g01.dibujar(Graficos.gastoMensual(this.datos, p), 'Sin gastos en este período.');
+    this.componentes.g02.dibujar(Graficos.categorias(this.datos, p), 'Sin servicios en este período.');
+    this.componentes.g03.dibujar(Graficos.rendimiento(this.datos, p), this.estado.vehicleId == null ? 'Selecciona un vehículo para ver el rendimiento.' : 'Sin cargas suficientes para calcular el rendimiento.');
+    this.componentes.g04.dibujar(Graficos.costoKm(this.datos, p), 'Sin datos para calcular el costo por kilómetro.');
+    this.componentes.g05.dibujar(Graficos.comparativa(this.datos, p), 'Sin vehículos con gastos en este período.');
   }
 
   // Pinta los últimos cinco registros (servicios y cargas).
   pintarRecientes() {
     const lista = this.elementos.listaRecientes;
     lista.replaceChildren();
-    const registros = VistaResumen.ultimosRegistros(this.datos);
+    const registros = Graficos.ultimosRegistros(this.datos);
     if (registros.length === 0) {
       const item = document.createElement('li');
       item.className = 'resumen-recientes__vacio';
@@ -301,204 +296,7 @@ class VistaResumen {
       inicio = new Date(y, ahora.getMonth(), 1);
       fin = new Date(y, ahora.getMonth() + 1, 0, 23, 59);
     }
-    return { desde: VistaResumen.iso(inicio), hasta: VistaResumen.iso(fin) };
-  }
-
-  // Formatea una fecha en ISO local YYYY-MM-DDTHH:mm.
-  static iso(fecha) {
-    const p = n => String(n).padStart(2, '0');
-    return fecha.getFullYear() + '-' + p(fecha.getMonth() + 1) + '-' + p(fecha.getDate()) + 'T' + p(fecha.getHours()) + ':' + p(fecha.getMinutes());
-  }
-
-  // Lista de meses (etiqueta + clave) dentro del período.
-  static meses(desde, hasta) {
-    const meses = [];
-    const inicio = new Date(desde);
-    const fin = new Date(hasta);
-    while (inicio <= fin) {
-      const clave = inicio.getFullYear() + '-' + String(inicio.getMonth() + 1).padStart(2, '0');
-      const etiqueta = inicio.toLocaleDateString('es', { month: 'short', year: 'numeric' });
-      meses.push({ clave, etiqueta });
-      inicio.setMonth(inicio.getMonth() + 1);
-    }
-    return meses;
-  }
-
-  // Mapa de partes por id y costo de un servicio.
-  static conPartes(datos) {
-    const porParte = {};
-    datos.parts.forEach(p => { porParte[p.id] = p; });
-    return porParte;
-  }
-
-  // Lee un color desde los tokens (sin colores literales en el código).
-  static color(token) {
-    return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-  }
-
-  // Paleta de colores del tema para los gráficos categóricos.
-  static paleta() {
-    return ['--color-primario', '--color-acento', '--color-info', '--color-exito', '--color-aviso', '--color-error']
-      .map(t => VistaResumen.color(t));
-  }
-
-  /* ---------- Gráficos (devuelven config o null) ---------- */
-
-  // G-01: gasto mensual por tipo (barras apiladas).
-  static graficoGastoMensual(datos, p) {
-    const meses = VistaResumen.meses(p.desde, p.hasta);
-    const porParte = VistaResumen.conPartes(datos);
-    const enPeriodo = s => s.status === 'completed' && Totales.enPeriodo(s, p.desde, p.hasta);
-    const delMes = (registro, mes) => String(registro.date).slice(0, 7) === mes.clave;
-    const servicios = datos.services.filter(s => enPeriodo(s) && (!p.vehicleId || Number(s.vehicleId) === Number(p.vehicleId)));
-    const cargas = datos.fuelLogs.filter(f => Totales.enPeriodo(f, p.desde, p.hasta) && (!p.vehicleId || Number(f.vehicleId) === Number(p.vehicleId)));
-
-    const mantenimiento = meses.map(m => VistaResumen.sumaServicios(servicios, porParte, 'maintenance', m));
-    const reparacion = meses.map(m => VistaResumen.sumaServicios(servicios, porParte, 'repair', m));
-    const combustible = meses.map(m => Dinero.redondear(cargas.filter(f => delMes(f, m)).reduce((s, f) => s + (Number(f.totalCost) || 0), 0)));
-
-    if (![].concat(mantenimiento, reparacion, combustible).some(v => v > 0)) return null;
-    return {
-      type: 'bar',
-      data: {
-        labels: meses.map(m => m.etiqueta),
-        datasets: [
-          { label: 'Mantenimiento', data: mantenimiento, backgroundColor: VistaResumen.color('--color-primario') },
-          { label: 'Reparación', data: reparacion, backgroundColor: VistaResumen.color('--color-acento') },
-          { label: 'Combustible', data: combustible, backgroundColor: VistaResumen.color('--color-info') }
-        ]
-      },
-      options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
-    };
-  }
-
-  // Suma el costo de los servicios completados de un tipo en un mes.
-  static sumaServicios(servicios, porParte, tipo, mes) {
-    return Dinero.redondear(
-      servicios
-        .filter(s => s.type === tipo && String(s.date).slice(0, 7) === mes.clave)
-        .reduce((suma, s) => suma + Totales.costoServicio(s, porParte), 0)
-    );
-  }
-
-  // G-02: distribución por categoría (dona).
-  static graficoCategorias(datos, p) {
-    const porParte = VistaResumen.conPartes(datos);
-    const servicios = datos.services.filter(s => s.status === 'completed' && Totales.enPeriodo(s, p.desde, p.hasta) && (!p.vehicleId || Number(s.vehicleId) === Number(p.vehicleId)));
-    const porCategoria = {};
-    servicios.forEach(s => {
-      const clave = s.category || 'General';
-      porCategoria[clave] = (porCategoria[clave] || 0) + Totales.costoServicio(s, porParte);
-    });
-    const categorias = Object.keys(porCategoria).filter(c => porCategoria[c] > 0);
-    if (categorias.length === 0) return null;
-    const paleta = VistaResumen.paleta();
-    return {
-      type: 'doughnut',
-      data: {
-        labels: categorias,
-        datasets: [{ data: categorias.map(c => Dinero.redondear(porCategoria[c])), backgroundColor: categorias.map((_, i) => paleta[i % paleta.length]) }]
-      },
-      options: { responsive: true, maintainAspectRatio: false }
-    };
-  }
-
-  // G-03: rendimiento de combustible (líneas), solo del vehículo seleccionado.
-  static graficoRendimiento(datos, p) {
-    if (p.vehicleId == null) return null;
-    const cargas = datos.fuelLogs.filter(f => Number(f.vehicleId) === Number(p.vehicleId));
-    const datosGrafico = Rendimiento.datosGrafico(cargas);
-    if (!datosGrafico || !datosGrafico.datasets || !datosGrafico.datasets[0].data.some(v => v != null)) return null;
-    datosGrafico.datasets[0].borderColor = VistaResumen.color('--color-primario');
-    datosGrafico.datasets[0].backgroundColor = VistaResumen.color('--color-primario');
-    return { type: 'line', data: datosGrafico, options: { responsive: true, maintainAspectRatio: false } };
-  }
-
-  // G-04: costo por kilómetro mes a mes (líneas).
-  static graficoCostoKm(datos, p) {
-    const meses = VistaResumen.meses(p.desde, p.hasta);
-    const etiquetas = [];
-    const valores = [];
-    meses.forEach(m => {
-      const inicio = m.clave + '-01T00:00';
-      const fin = new Date(Number(m.clave.slice(0, 4)), Number(m.clave.slice(5, 7)), 0, 23, 59);
-      const finIso = VistaResumen.iso(fin);
-      const total = Totales.calcular(datos, { desde: inicio, hasta: finIso, vehicleId: p.vehicleId });
-      if (total.kilometros != null && total.kilometros > 0) {
-        etiquetas.push(m.etiqueta);
-        valores.push(Dinero.redondear(total.gastoTotal / total.kilometros));
-      }
-    });
-    if (valores.length === 0) return null;
-    return {
-      type: 'line',
-      data: {
-        labels: etiquetas,
-        datasets: [{ label: 'Costo por km', data: valores, tension: 0.2, borderColor: VistaResumen.color('--color-primario'), backgroundColor: VistaResumen.color('--color-primario') }]
-      },
-      options: { responsive: true, maintainAspectRatio: false }
-    };
-  }
-
-  // G-05: comparativa entre vehículos (barras agrupadas).
-  static graficoComparativa(datos, p) {
-    const porParte = VistaResumen.conPartes(datos);
-    const etiquetas = [];
-    const gastos = [];
-    const cantidades = [];
-    datos.vehicles.forEach(v => {
-      if (p.vehicleId && Number(v.id) !== Number(p.vehicleId)) return;
-      const servicios = datos.services.filter(s => Number(s.vehicleId) === Number(v.id) && s.status === 'completed' && Totales.enPeriodo(s, p.desde, p.hasta));
-      const cargas = datos.fuelLogs.filter(f => Number(f.vehicleId) === Number(v.id) && Totales.enPeriodo(f, p.desde, p.hasta));
-      const gasto = servicios.reduce((s, sv) => s + Totales.costoServicio(sv, porParte), 0) + cargas.reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
-      if (gasto > 0 || servicios.length > 0) {
-        etiquetas.push(v.alias);
-        gastos.push(Dinero.redondear(gasto));
-        cantidades.push(servicios.length);
-      }
-    });
-    if (etiquetas.length === 0) return null;
-    return {
-      type: 'bar',
-      data: {
-        labels: etiquetas,
-        datasets: [
-          { label: 'Gasto total', data: gastos, backgroundColor: VistaResumen.color('--color-primario') },
-          { label: 'Servicios', data: cantidades, backgroundColor: VistaResumen.color('--color-info') }
-        ]
-      },
-      options: { responsive: true, maintainAspectRatio: false }
-    };
-  }
-
-  // Últimos cinco registros (servicios y cargas) ordenados por fecha descendente.
-  static ultimosRegistros(datos) {
-    const porParte = VistaResumen.conPartes(datos);
-    const alias = {};
-    datos.vehicles.forEach(v => { alias[v.id] = v.alias; });
-    const registros = [];
-    datos.services.forEach(s => {
-      registros.push({
-        tipo: 'servicio',
-        fecha: s.date,
-        createdAt: s.createdAt || '',
-        vehiculo: alias[s.vehicleId] || 'Vehículo',
-        costo: s.status === 'completed' ? Totales.costoServicio(s, porParte) : 0,
-        pendiente: s.status === 'pending'
-      });
-    });
-    datos.fuelLogs.forEach(f => {
-      registros.push({
-        tipo: 'combustible',
-        fecha: f.date,
-        createdAt: f.createdAt || '',
-        vehiculo: alias[f.vehicleId] || 'Vehículo',
-        costo: Number(f.totalCost) || 0,
-        pendiente: false
-      });
-    });
-    registros.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.createdAt).localeCompare(String(a.createdAt)));
-    return registros.slice(0, 5);
+    return { desde: Graficos.iso(inicio), hasta: Graficos.iso(fin) };
   }
 
   // Libera los gráficos, los listeners y saca su elemento del DOM.
