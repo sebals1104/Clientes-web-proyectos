@@ -403,3 +403,43 @@ textarea {
     animation: none;
   }
 }
+
+/* =====================================================================
+   Tarjeta de gráfico (#63): ChartCard
+   ===================================================================== */
+
+.grafica {
+  display: grid;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-xs);
+}
+
+.grafica__titulo {
+  font-family: var(--fuente-titulos);
+  font-size: var(--texto-base);
+  font-weight: var(--peso-semi);
+}
+
+.grafica__cuerpo {
+  position: relative;
+  height: 16rem;
+}
+
+.grafica__lienzo {
+  width: 100%;
+  height: 100%;
+}
+
+.grafica__vacio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--color-tinta-suave);
+  font-size: var(--texto-sm);
+}
