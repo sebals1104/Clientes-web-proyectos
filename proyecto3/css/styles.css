@@ -1394,3 +1394,40 @@ textarea {
 .estado-error__enlace {
   font-weight: var(--peso-medio);
 }
+
+
+/* =====================================================================
+   Vista de Ajustes (#70): preferencias, respaldo y almacenamiento
+   ===================================================================== */
+.vista-ajustes { display: grid; gap: var(--espacio-5); min-width: 0; }
+.vista-ajustes__intro, .vista-ajustes__nota { color: var(--color-tinta-suave); }
+.vista-ajustes__formulario { display: grid; gap: var(--espacio-4); }
+.vista-ajustes__seccion {
+  display: grid; gap: var(--espacio-3); padding: var(--espacio-4); min-width: 0;
+  background-color: var(--color-superficie); border: 1px solid var(--color-borde);
+  border-radius: var(--radio-lg); box-shadow: var(--sombra-xs);
+}
+.vista-ajustes__campo { display: grid; gap: var(--espacio-2); min-width: 0; }
+.vista-ajustes__campo label { font-weight: var(--peso-medio); }
+.vista-ajustes__campo select, .vista-ajustes__confirmacion input {
+  width: 100%; min-height: 2.75rem; padding: var(--espacio-2) var(--espacio-3);
+  background-color: var(--color-superficie); color: var(--color-tinta);
+  border: 1px solid var(--color-borde); border-radius: var(--radio-md);
+}
+.vista-ajustes__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3); }
+.vista-ajustes__boton {
+  min-height: 2.75rem; padding: var(--espacio-2) var(--espacio-4); border: 1px solid var(--color-primario);
+  border-radius: var(--radio-md); background-color: var(--color-primario); color: var(--color-sobre-primario);
+  font-weight: var(--peso-semi); cursor: pointer;
+}
+.vista-ajustes__boton:hover { background-color: var(--color-primario-hover); border-color: var(--color-primario-hover); }
+.vista-ajustes__boton--peligro { background-color: var(--color-error-suave); color: var(--color-error); border-color: var(--color-error); }
+.vista-ajustes__archivo { display: grid; gap: var(--espacio-2); flex: 1 1 18rem; min-width: 0; font-weight: var(--peso-medio); }
+.vista-ajustes__archivo input { width: 100%; min-width: 0; color: var(--color-tinta-suave); }
+.vista-ajustes__resumen, .vista-ajustes__almacenamiento { color: var(--color-tinta-suave); overflow-wrap: anywhere; }
+.vista-ajustes__almacenamiento { padding: var(--espacio-3); background-color: var(--color-superficie-alt); border-radius: var(--radio-md); }
+.vista-ajustes__confirmacion { display: grid; gap: var(--espacio-3); margin-top: var(--espacio-3); }
+.vista-ajustes__confirmacion label { display: grid; gap: var(--espacio-2); }
+.vista-ajustes__error { color: var(--color-error); margin: 0; }
+.vista-ajustes__estado { min-width: 0; }
+@media (max-width: 40rem) { .vista-ajustes__acciones { align-items: stretch; flex-direction: column; } .vista-ajustes__acciones .vista-ajustes__boton { width: 100%; } }
