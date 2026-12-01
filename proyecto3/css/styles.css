@@ -578,3 +578,261 @@ textarea {
   color: var(--color-tinta-suave);
   font-size: var(--texto-sm);
 }
+
+/* =====================================================================
+   Modal y ConfirmDialog (#60)
+   ===================================================================== */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--espacio-4);
+}
+
+.modal[hidden] { display: none; }
+
+.modal__velo {
+  position: absolute;
+  inset: 0;
+  background-color: var(--color-velo);
+}
+
+.modal__caja {
+  position: relative;
+  display: grid;
+  gap: var(--espacio-4);
+  width: 100%;
+  max-width: 32rem;
+  max-height: calc(100vh - var(--espacio-12));
+  overflow-y: auto;
+  padding: var(--espacio-6);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-lg);
+}
+
+.modal__titulo {
+  padding-right: var(--espacio-8);
+  font-size: var(--texto-xl);
+}
+
+.modal__mensaje {
+  color: var(--color-tinta-suave);
+}
+
+.modal__cerrar {
+  position: absolute;
+  top: var(--espacio-3);
+  right: var(--espacio-3);
+  display: grid;
+  place-items: center;
+  width: var(--espacio-8);
+  height: var(--espacio-8);
+  padding: var(--espacio-0);
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--radio-circulo);
+  color: var(--color-tinta-suave);
+  font-size: var(--texto-lg);
+  cursor: pointer;
+}
+
+.modal__cerrar:hover {
+  background-color: var(--color-superficie-alt);
+  color: var(--color-tinta);
+}
+
+.modal__cuerpo {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.modal__detalle {
+  padding: var(--espacio-3) var(--espacio-4);
+  background-color: var(--color-error-suave);
+  border-left: 4px solid var(--color-error);
+  border-radius: var(--radio-sm);
+  color: var(--color-tinta);
+  font-size: var(--texto-sm);
+}
+
+.modal__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-3);
+}
+
+.modal__accion {
+  padding: var(--espacio-2) var(--espacio-5);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-md);
+  color: var(--color-tinta);
+  font-weight: var(--peso-medio);
+  cursor: pointer;
+}
+
+.modal__accion:hover { background-color: var(--color-superficie-hover); }
+
+.modal__accion--peligro {
+  background-color: var(--color-error);
+  border-color: var(--color-error);
+  color: var(--color-sobre-estado);
+}
+
+.modal__accion--peligro:hover {
+  background-color: var(--color-error);
+  box-shadow: var(--sombra-sm);
+}
+
+/* =====================================================================
+   FilterBar (#62)
+   ===================================================================== */
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espacio-3);
+}
+
+.filtros__campo {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 9rem;
+}
+
+.filtros__campo:first-child { flex: 1 1 16rem; }
+
+.filtros__etiqueta {
+  color: var(--color-tinta-suave);
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-medio);
+  letter-spacing: var(--espaciado-letras-etiqueta);
+  text-transform: uppercase;
+}
+
+.filtros__control {
+  padding: var(--espacio-2) var(--espacio-3);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  color: var(--color-tinta);
+}
+
+.filtros__control:hover { border-color: var(--color-borde-fuerte); }
+
+/* =====================================================================
+   VehicleCard (#62)
+   ===================================================================== */
+
+.tarjeta-vehiculo {
+  display: grid;
+  overflow: hidden;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-xs);
+  transition: transform var(--mov-media) var(--curva-estandar), box-shadow var(--mov-media) var(--curva-estandar);
+}
+
+.tarjeta-vehiculo:hover {
+  box-shadow: var(--sombra-md);
+  transform: translateY(-2px);
+}
+
+.tarjeta-vehiculo__media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background-color: var(--color-superficie-alt);
+  color: var(--color-tinta-deshabilitada);
+}
+
+.tarjeta-vehiculo__imagen {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tarjeta-vehiculo__icono {
+  width: var(--espacio-12);
+  height: var(--espacio-12);
+}
+
+.tarjeta-vehiculo__cuerpo {
+  display: grid;
+  gap: var(--espacio-2);
+  padding: var(--espacio-4);
+}
+
+.tarjeta-vehiculo__alias {
+  font-size: var(--texto-lg);
+  font-weight: var(--peso-semi);
+}
+
+.tarjeta-vehiculo__enlace {
+  color: var(--color-tinta);
+  text-decoration: none;
+}
+
+.tarjeta-vehiculo__enlace:hover {
+  color: var(--color-primario);
+  text-decoration: underline;
+}
+
+.tarjeta-vehiculo__detalle {
+  color: var(--color-tinta-suave);
+  font-size: var(--texto-sm);
+}
+
+.tarjeta-vehiculo__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.tarjeta-vehiculo__odometro {
+  font-family: var(--fuente-mono);
+  font-size: var(--texto-sm);
+}
+
+.tarjeta-vehiculo__estado {
+  padding: var(--espacio-1) var(--espacio-3);
+  border-radius: var(--radio-circulo);
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-medio);
+  letter-spacing: var(--espaciado-letras-etiqueta);
+}
+
+.tarjeta-vehiculo__estado--activo {
+  background-color: var(--color-exito-suave);
+  color: var(--color-tinta);
+}
+
+.tarjeta-vehiculo__estado--archivado {
+  background-color: var(--color-superficie-alt);
+  color: var(--color-tinta-suave);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-vehiculo {
+    transition: none;
+  }
+
+  .tarjeta-vehiculo:hover {
+    transform: none;
+  }
+}
+
+/* Enlace «Ir al resumen» del estado de error de rutas (#58) */
+.estado-error__enlace {
+  font-weight: var(--peso-medio);
+}
