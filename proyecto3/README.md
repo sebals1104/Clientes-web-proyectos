@@ -7,20 +7,20 @@
 - **Tecnología:** JavaScript vanilla, sin frameworks, sin módulos ES y sin Web Components.
 - **Estilos:** CSS propio con tokens, tema claro/oscuro, diseño responsive.
 - **Persistencia:** IndexedDB para entidades; LocalStorage solo para preferencias.
-- **Gráficos:** [Chart.js](https://www.chartjs.org/) **v4.6.2**, local en `vendor/chart.umd.js`, sin CDN ni dependencias de runtime externas.
+- **Gráficos:** [Chart.js](https://www.chartjs.org/) **v4.6.2**, local en `vendor/chart.umd.js`, sin CDN. QRCode también es local (`vendor/qrcode.js`); no hay dependencias de runtime externas.
 - **Arquitectura:** SPA por hash, pseudocomponentes y capas `data`, `domain`, `core`, `components`, `views`.
+- **PWA:** implementada (#72) con `manifest.webmanifest`, `sw.js`, `InstallPrompt`, `OfflineBanner`, `UpdateToast`, `CodigoQR`, `Instalacion`, `PWA` y `_headers`.
 
 ## Estado actual e integración
 
-`index.html` ya contiene el shell **Bitácora**, los estilos, `vendor/chart.umd.js` se mantiene local, y se cargan catálogo, dominio, IndexedDB, stores y respaldo. **Todavía no se ha completado la integración final**:
+La integración principal está completada en `main`. `index.html` carga shell **Bitácora**, estilos, catálogo, dominio, IndexedDB, stores, respaldo, `Router`, `Dom`, componentes, PWA, Chart.js/QRCode locales, las **12 vistas** y `js/app.js`. `app.js` aplica tema, construye la barra de navegación, inicializa `Toast`, registra las 12 rutas con fábricas y monta/destruye vistas mediante `Router`. **BarraNavegacion** está implementada como `<nav id="barra-navegacion">` + `construirNavegacion` + `actualizarNavegacionActiva` en `app.js`; no es un componente con archivo propio.
 
-- no existe `js/app.js`;
-- `index.html` no carga `Router`, componentes, vistas ni `app.js`;
-- no se ha publicado un enlace de despliegue;
+Sebastián completó sus issues, incluido **#72 PWA**, y `app.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `_headers`, componentes e iconos están en `main`. Tus issues abiertas son **#71** y **#73**. Pendiente de mi issue:
+
+- no se ha publicado un enlace público de despliegue;
 - `docs/screenshots/` está reservado, pero aún no contiene capturas;
-- la PWA (#72) es opcional y no está implementada (`manifest.webmanifest` y `sw.js` no forman parte del shell actual).
-
-Las vistas incluidas pueden probarse por separado, pero **no se debe afirmar que la aplicación completa esté montada hasta resolver la integración con Sebastián**. `Router.RUTAS` ya define las rutas; falta registrar fábricas, montar/destruir vistas, construir `BarraNavegacion` y conectar `app.js`.
+- faltan capturas, enlace de despliegue y validación final para cerrar #71;
+- faltan evidencia de los 16 escenarios y validación general para cerrar #73.
 
 ## Requisitos
 
@@ -50,7 +50,7 @@ http://localhost:8000/index.html
 
 Cualquier servidor estático funciona. No uses `npx` para la aplicación, ni CDNs, ni rutas absolutas al repositorio. No hay que ejecutar instalación ni build.
 
-> El shell actual no monta automáticamente las vistas hasta que se complete `app.js`; el arranque indicado describe el objetivo y el uso correcto del servidor, no una integración final ya validada.
+> La app monta automáticamente las vistas al cargar `app.js`. El servidor debe ser HTTP o HTTPS; para probar PWA/service worker usa HTTPS o `localhost`, no `file://`. Este comando no publica una URL de producción.
 
 ## Despliegue
 
@@ -61,7 +61,8 @@ Publica el contenido de `proyecto3/` en un host estático (GitHub Pages, Netlify
 - **No ejecutes `npm install` ni `npm run build`**: no existen y no son necesarios.
 - Sirve `vendor/chart.umd.js` localmente; no sustituyas Chart.js por CDN.
 - SPA por hash: no se requiere rewrite de historial al servidor para rutas `#/...`; sirve `index.html`.
-- Usa HTTPS en producción para favorecer IndexedDB, LocalStorage, persistencia y PWA opcional.
+- Usa HTTPS en producción para favorecer IndexedDB, LocalStorage, persistencia y PWA; service worker solo en HTTPS o `localhost`.
+- Conserva `_headers`, `manifest.webmanifest`, `sw.js`, `vendor/qrcode.js`, iconos PWA y `docs/screenshots`. Si el host no soporta `_headers`, configura equivalentes MIME `application/manifest+json` y `Cache-Control` sin caché para `sw.js`, `index.html` y manifest.
 - No hay API backend, variables secretas ni claves que publicar. Los datos viven en el navegador de cada usuario.
 - **No hay enlace público de despliegue declarado todavía.** No se incluye una URL inventada. #71 también incluye capturas y despliegue; este README por sí solo no cierra esa issue.
 
@@ -84,7 +85,7 @@ Publica el contenido de `proyecto3/` en un host estático (GitHub Pages, Netlify
 | `#/history` | `VistaHistory` |
 | `#/settings` | `VistaSettings` |
 
-Ejemplos: `#/dashboard`, `#/vehicle/1`, `#/service/new`, `#/service/2`, `#/part/3`, `#/settings`. `#/service/new` tiene prioridad sobre `#/service/:id`. `app.js` debe registrar cada patrón con su fábrica; no se añaden rutas nuevas sin coordinar.
+Ejemplos: `#/dashboard`, `#/vehicle/1`, `#/service/new`, `#/service/2`, `#/part/3`, `#/settings`. `#/service/new` tiene prioridad sobre `#/service/:id`. `app.js` registra cada patrón con su fábrica; no se añaden rutas nuevas sin coordinar.
 
 ## Arquitectura
 
@@ -96,10 +97,12 @@ proyecto3/
 │   └── styles.css
 ├── js/
 │   ├── catalog.js
-│   ├── app.js                 # pendiente: arranque, router y navegación
+│   ├── app.js                 # arranque, router y barra de navegación
 │   ├── core/
 │   │   ├── Router.js
-│   │   └── dom.js
+│   │   ├── dom.js
+│   │   ├── pwa.js
+│   │   └── instalacion.js
 │   ├── components/
 │   │   ├── Modal.js
 │   │   ├── ConfirmDialog.js
@@ -109,7 +112,14 @@ proyecto3/
 │   │   ├── ErrorState.js
 │   │   ├── FilterBar.js
 │   │   ├── VehicleCard.js
-│   │   └── ChartCard.js
+│   │   ├── ChartCard.js
+│   │   ├── CustomSelect.js
+│   │   ├── CustomDate.js
+│   │   ├── CustomAutocomplete.js
+│   │   ├── InstallPrompt.js
+│   │   ├── OfflineBanner.js
+│   │   ├── UpdateToast.js
+│   │   └── CodigoQR.js
 │   ├── data/
 │   │   ├── db.js
 │   │   ├── vehicles.js
@@ -140,6 +150,10 @@ proyecto3/
 │       ├── VistaHistory.js
 │       └── VistaSettings.js
 ├── vendor/chart.umd.js
+├── vendor/qrcode.js
+├── manifest.webmanifest
+├── sw.js
+├── _headers
 ├── assets/
 ├── docs/screenshots/
 └── README.md
@@ -153,7 +167,7 @@ Cada componente es una clase con constructor `(contenedor, props)` y métodos `c
 
 ### JavaScript asíncrono
 
-Toda operación async usa `async/await` + `try/catch`. Operaciones independientes usan `Promise.all` o `Promise.allSettled` cuando corresponde. No se usa `.then()` en las vistas ni componentes nuevos; la infraestructura `DB` existente no se reescribe. Los errores se comunican al usuario con `Toast`, `ErrorState`, mensajes de formulario o `ConfirmDialog`, sin `alert`, `confirm` ni `prompt`; la confirmación destructiva se implementa con `ConfirmDialog`. No se usa `eval`, `new Function` ni `document.write`.
+Toda operación async usa `async/await` + `try/catch`. Operaciones independientes usan `Promise.all` o `Promise.allSettled` cuando corresponde. No se usa `.then()` en las vistas ni componentes nuevos; la infraestructura `DB` existente no se reescribe. Los errores se comunican al usuario con `Toast`, `ErrorState`, mensajes de formulario o `ConfirmDialog`, sin `alert`, `window.confirm` ni `window.prompt`; la confirmación destructiva se implementa con `ConfirmDialog`. `beforeinstallprompt` / `event.prompt()` es API nativa de instalación PWA, no `window.prompt`. No se usa `eval`, `new Function` ni `document.write`.
 
 ## Capa de datos
 
@@ -205,7 +219,7 @@ Valores por defecto:
 
 `VistaSettings` (#70) permite configurar tema, unidad km/mi, moneda, formato de fecha y vehículo por defecto. `theme: dark` aplica tema oscuro; claro fuerza `data-tema="claro"`. `Prefs.actualizar`, `Prefs.reemplazar`, `Prefs.borrar` guardan preferencias; no se guardan vehículos, servicios, repuestos ni cargas en LocalStorage.
 
-**Unidad y moneda son solo presentación/captura.** km/mi no convierte históricos; `Odometro.kilometrosPorMilla = 1.609344`; los datos internos se guardan en km enteros. Cambiar moneda no convierte importes históricos ni recálculos. `Dinero` y `Odometro` usan `Intl`; `Intl.supportedValuesOf('currency')` se usa si está disponible. Los formatos de fecha disponibles son `dd/MM/yyyy`, `MM/dd/yyyy`, `yyyy-MM-dd`. Otros valores `vm.*` no se usan para datos de negocio.
+**Unidad y moneda son solo presentación/captura.** km/mi no convierte históricos; `Odometro.kilometrosPorMilla = 1.609344`; los datos internos se guardan en km enteros. Cambiar moneda no convierte importes históricos ni recálculos. `Dinero` y `Odometro` usan `Intl`. `VistaSettings.monedasDisponibles()` ofrece **USD (dólares), VES (bolívares) y EUR (euros)**. Los formatos de fecha disponibles son `dd/MM/yyyy`, `MM/dd/yyyy`, `yyyy-MM-dd`. Otros valores `vm.*` no se usan para datos de negocio.
 
 ## Respaldo
 
@@ -270,14 +284,14 @@ Valores por defecto:
 ## Seguridad, accesibilidad y formato
 
 - **Seguridad XSS:** textos de usuario y API por `textContent` o atributos; no `innerHTML` con datos sin escape; `Dom.escape` disponible; sin `eval`, `new Function`, `document.write`.
-- No `alert`, `confirm`, `prompt`. `Modal` / `ConfirmDialog` propios.
+- No `alert`, `window.confirm`, `window.prompt`. `Modal` / `ConfirmDialog` propios; `beforeinstallprompt` / `event.prompt()` es API PWA nativa.
 - `Modal`: `role="dialog"`, `aria-modal`, `aria-labelledby`, foco atrapado, `Escape`, cierre por botón/velo, foco devuelto; `ConfirmDialog` cancela primero en acciones destructivas.
 - **WCAG AA**, foco visible, etiquetas, `aria-live`, `role=status` / `role=alert`, `aria-invalid`, errores específicos, teclado y contraste por tokens.
-- `LoadingState`, `EmptyState`, `ErrorState` + reintentar, `Toast`, estados vacíos; no hay `.innerHTML` con datos.
+- `LoadingState`, `EmptyState`, `ErrorState` + reintentar, `Toast`, estados vacíos; no se usa `innerHTML` con datos sin escape.
 - `ChartCard` accesible con estado vacío y limpieza; colores de Chart.js leídos de CSS con `getComputedStyle`, sin colores literales.
 - **Responsive 360–1920 px**, sin scroll horizontal; `prefers-reduced-motion`, `prefers-color-scheme`, `data-tema`, claro/oscuro.
 - `lang="es"`, interfaz español, campos internos `camelCase`.
-- No se cargan recursos externos por CDN; Chart.js está en `vendor/`.
+- No se cargan recursos externos por CDN; Chart.js y QRCode están en `vendor/`.
 
 ## Verificación
 
@@ -311,6 +325,6 @@ Proyecto 3 usa issues `proyecto-3` + `fase-0`…`fase-5`. **#46–#73** están o
 
 - #70 ya implementada `VistaSettings`; cierre administrativo no implica que #71/#73 estén completas.
 - **#71**: README + `docs/screenshots` + enlace de despliegue; este archivo no crea capturas ni publica URL.
-- **#72**: PWA opcional, requiere HTTPS/localhost, no `file://`; no implementada.
-- **#73**: 16 escenarios, restricciones, reparto de commits, `git shortlog -sn --all`, no >80 % en una persona; no se puede cerrar sin pruebas e integración `app.js`.
-- `app.js`, `BarraNavegacion`, carga de scripts y wiring `Router.registrar` pendientes de coordinar; `index.html` actualmente no monta vistas.
+- **#72**: PWA completada por Sebastián; requiere HTTPS o `localhost`, no `file://`; `manifest`, `sw`, `_headers`, iconos, instalación, offline, actualización y QR están en `main`.
+- **#73**: 16 escenarios, restricciones, reparto de commits, `git shortlog -sn --all`, no >80 % en una persona; no se puede cerrar sin pruebas y evidencia. La integración `app.js`, `BarraNavegacion`, carga de scripts y `Router.registrar` ya está en `main`; no implica que los 16 escenarios estén validados.
+- Tus pendientes son #71/#73; no reabrir ni modificar #72 ni archivos de Sebastián sin coordinación.
