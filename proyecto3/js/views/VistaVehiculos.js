@@ -178,8 +178,8 @@ class VistaVehiculos {
 
   // Valida y guarda el vehículo nuevo.
   async guardar() {
-    if (!this.formulario.validar(this.formulario.raiz)) return;
-    const datos = this.formulario.leer(this.formulario.raiz);
+    if (!FormularioVehiculo.validar(this.formulario.raiz)) return;
+    const datos = FormularioVehiculo.leer(this.formulario.raiz);
     try {
       await Vehiculos.crear(datos);
     } catch (error) {
