@@ -433,6 +433,25 @@ class CustomDate {
     this.raiz.classList.add('fecha-personalizada--abierto');
     this.boton.setAttribute('aria-expanded', 'true');
     this.panel.hidden = false;
+    this.ajustarPanelHorizontal();
+  }
+
+  // Mantiene el calendario dentro del ancho visible, aunque el campo esté
+  // cerca del borde derecho de la pantalla.
+  ajustarPanelHorizontal() {
+    if (!this.panel) return;
+    this.panel.style.left = '';
+    const margen = 8;
+    const ancho = document.documentElement.clientWidth;
+    const rect = this.panel.getBoundingClientRect();
+    let desplazamiento = 0;
+    if (rect.right > ancho - margen) {
+      desplazamiento = ancho - margen - rect.right;
+    }
+    if (rect.left + desplazamiento < margen) {
+      desplazamiento += margen - (rect.left + desplazamiento);
+    }
+    if (desplazamiento) this.panel.style.left = Math.round(desplazamiento) + 'px';
   }
 
   cerrar() {

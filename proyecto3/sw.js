@@ -4,7 +4,7 @@
 // activate, responde offline desde caché (con fallback a index.html para
 // navegaciones) y soporta activación inmediata vía mensaje SKIP_WAITING.
 
-const CACHE_NAME = 'en-marcha-app-shell-v10';
+const CACHE_NAME = 'en-marcha-app-shell-v11';
 
 const APP_SHELL = [
   './',

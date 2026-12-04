@@ -143,7 +143,7 @@ textarea {
 
 .cabecera__marca {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--espacio-2);
   color: var(--color-tinta);
   font-family: var(--fuente-titulos);
@@ -157,13 +157,11 @@ textarea {
   color: var(--color-primario);
 }
 
-.cabecera__marca::before {
-  content: "";
-  align-self: center;
-  width: 0.5rem;
-  height: 1.25rem;
-  background-color: var(--color-acento);
-  border-radius: var(--radio-circulo);
+.cabecera__logo {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radio-sm);
 }
 
 .barra-navegacion {
