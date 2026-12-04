@@ -17,9 +17,9 @@ La integración principal está completada en `main`. `index.html` carga shell *
 
 Sebastián completó sus issues, incluido **#72 PWA**, y `app.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `_headers`, componentes e iconos están en `main`. Tus issues abiertas son **#71** y **#73**. Pendiente de mi issue:
 
-- no se ha publicado un enlace público de despliegue;
+- hay URL pública Netlify [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/), pero el snapshot accesible no coincide todavía con `main` (`En Marcha` vs `Bitácora`);
 - `docs/screenshots/` está reservado, pero aún no contiene capturas;
-- faltan capturas, enlace de despliegue y validación final para cerrar #71;
+- faltan capturas, redeploy del snapshot actual y validación final para cerrar #71;
 - faltan evidencia de los 16 escenarios y validación general para cerrar #73.
 
 ## Requisitos
@@ -64,7 +64,9 @@ Publica el contenido de `proyecto3/` en un host estático (GitHub Pages, Netlify
 - Usa HTTPS en producción para favorecer IndexedDB, LocalStorage, persistencia y PWA; service worker solo en HTTPS o `localhost`.
 - Conserva `_headers`, `manifest.webmanifest`, `sw.js`, `vendor/qrcode.js`, iconos PWA y `docs/screenshots`. Si el host no soporta `_headers`, configura equivalentes MIME `application/manifest+json` y `Cache-Control` sin caché para `sw.js`, `index.html` y manifest.
 - No hay API backend, variables secretas ni claves que publicar. Los datos viven en el navegador de cada usuario.
-- **No hay enlace público de despliegue declarado todavía.** No se incluye una URL inventada. #71 también incluye capturas y despliegue; este README por sí solo no cierra esa issue.
+- **Despliegue Netlify (PWA):** [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/). URL proporcionada por el usuario y accesible; sirve `manifest.webmanifest`, `sw.js`, app shell y PWA. `_headers` es soportado por Netlify.
+  - **Snapshot pendiente:** el despliegue accesible todavía muestra `En Marcha` y `en-marcha-app-shell-v1`, mientras `main` actual usa `Bitácora` y `bitacora-app-shell-v4`. Hay que redesplegar `main` y volver a verificar antes de cerrar #71.
+  - La URL no acredita por sí sola las capturas ni la validación #73; #71 sigue requiriendo capturas y validación final.
 
 ## Rutas SPA
 
@@ -324,7 +326,7 @@ node --check js/views/VistaPartDetail.js
 Proyecto 3 usa issues `proyecto-3` + `fase-0`…`fase-5`. **#46–#73** están organizados por fases; estado actual consultar GitHub, no inferir por este README. Andrés y Sebastián trabajan en pareja sin pisar archivos ajenos; `db.js` no se cambia sin coordinación. Antes de push, quitar páginas temporales. Cerrar issues solo con aprobación.
 
 - #70 ya implementada `VistaSettings`; cierre administrativo no implica que #71/#73 estén completas.
-- **#71**: README + `docs/screenshots` + enlace de despliegue; este archivo no crea capturas ni publica URL.
+- **#71**: README + `docs/screenshots` + enlace de despliegue; la URL Netlify está registrada, pero el snapshot necesita redeploy y este archivo no crea capturas.
 - **#72**: PWA completada por Sebastián; requiere HTTPS o `localhost`, no `file://`; `manifest`, `sw`, `_headers`, iconos, instalación, offline, actualización y QR están en `main`.
 - **#73**: 16 escenarios, restricciones, reparto de commits, `git shortlog -sn --all`, no >80 % en una persona; no se puede cerrar sin pruebas y evidencia. La integración `app.js`, `BarraNavegacion`, carga de scripts y `Router.registrar` ya está en `main`; no implica que los 16 escenarios estén validados.
 - Tus pendientes son #71/#73; no reabrir ni modificar #72 ni archivos de Sebastián sin coordinación.
