@@ -104,7 +104,7 @@ const Graficos = {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { stacked: true, grid: { display: false } },
+          x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 7 } },
           y: {
             stacked: true,
             beginAtZero: true,

@@ -382,8 +382,8 @@ class VistaSettings {
     try { return await navigator.storage.persisted(); } catch (_) { return null; }
   }
 
-  // Crea un respaldo ficticio completo, nuevo en cada llamada. Las fechas son
-  // del mes actual para que el ejemplo se vea en el período por defecto.
+  // Crea un respaldo ficticio completo y variado, nuevo en cada llamada. Las
+  // fechas abarcan los últimos seis meses para poblar gráficos e historial.
   static datosEjemplo() {
     const ahora = new Date().toISOString();
     const local = fecha => {
@@ -391,14 +391,101 @@ class VistaSettings {
       return fecha.getFullYear() + '-' + p(fecha.getMonth() + 1) + '-' + p(fecha.getDate()) + 'T' + p(fecha.getHours()) + ':' + p(fecha.getMinutes());
     };
     const hoy = new Date();
-    const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1, 8, 0);
+    const fecha = (mesesAtras, dia, hora) => local(new Date(hoy.getFullYear(), hoy.getMonth() - mesesAtras, dia, hora || 9, 0));
+
+    const partes = [
+      { id: 1, name: 'Aceite 5W-30', partNumber: 'AC-530', brand: 'Mobil', category: 'fluids', supplier: 'Repuestos Central', unitCost: 25, stock: 4, minStock: 2, notes: '' },
+      { id: 2, name: 'Filtro de aceite', partNumber: 'FO-221', brand: 'Bosch', category: 'filters', supplier: 'Repuestos Central', unitCost: 12, stock: 3, minStock: 2, notes: '' },
+      { id: 3, name: 'Pastillas de freno', partNumber: 'PF-870', brand: 'Brembo', category: 'brakes', supplier: 'Frenos del Sur', unitCost: 45, stock: 2, minStock: 3, notes: 'Bajo stock' },
+      { id: 4, name: 'Batería 12V 60Ah', partNumber: 'BT-60', brand: 'Bosch', category: 'electrical', supplier: 'Electro Auto', unitCost: 120, stock: 0, minStock: 1, notes: 'Sin stock' },
+      { id: 5, name: 'Bujía de iridio', partNumber: 'BI-441', brand: 'NGK', category: 'engine', supplier: 'Repuestos Central', unitCost: 18, stock: 8, minStock: 2, notes: '' },
+      { id: 6, name: 'Neumático 205/55 R16', partNumber: 'NM-205', brand: 'Michelin', category: 'tires', supplier: 'Neumáticos YA', unitCost: 90, stock: 4, minStock: 2, notes: '' }
+    ].map(p => Object.assign({}, p, { createdAt: ahora, updatedAt: ahora }));
+    const porId = new Map(partes.map(p => [p.id, p]));
+
+    const uso = (partId, quantity) => {
+      const parte = porId.get(partId);
+      return { partId, name: parte.name, quantity, unitCost: parte.unitCost, totalCost: Dinero.redondear(parte.unitCost * quantity) };
+    };
+    const total = servicio =>
+      (servicio.tasks || []).reduce((s, t) => s + t.cost, 0) + servicio.laborCost +
+      (servicio.partsUsed || []).reduce((s, u) => s + u.totalCost, 0);
+
+    let idServicio = 0;
+    let idCarga = 0;
+    const servicios = [];
+    const cargas = [];
+
+    const agregarServicio = (vehicleId, type, category, date, odometer, description, tasks, partsUsed, laborCost, status) => {
+      const servicio = {
+        id: ++idServicio, vehicleId, type, category, date, odometer, workshop: 'Taller En Marcha',
+        description, tasks: tasks.map(t => ({ name: t[0], cost: t[1], notes: '' })),
+        partsUsed, laborCost, status: status || 'completed', completedAt: ahora, notes: '',
+        totalCost: 0, createdAt: ahora, updatedAt: ahora
+      };
+      servicio.totalCost = total(servicio);
+      servicios.push(servicio);
+    };
+    const agregarCarga = (vehicleId, date, odometer, liters, totalCost, fuelType) => {
+      cargas.push({
+        id: ++idCarga, vehicleId, date, odometer, liters, unitPrice: Dinero.redondear(totalCost / liters),
+        totalCost, fullTank: true, gasStation: 'Estación Central', fuelType, notes: '',
+        createdAt: ahora, updatedAt: ahora
+      });
+    };
+
+    // Corolla: servicio y carga en cada mes de la ventana.
+    agregarServicio(1, 'maintenance', 'engine', fecha(5, 5), 28000, 'Cambio de aceite', [['Cambio de aceite y filtro', 40]], [uso(1, 1), uso(2, 1)], 25);
+    agregarServicio(1, 'maintenance', 'tires', fecha(3, 5), 29200, 'Rotación de neumáticos', [['Rotación y balanceo', 20]], [], 15);
+    agregarServicio(1, 'repair', 'brakes', fecha(1, 5), 30500, 'Cambio de pastillas', [['Cambio de pastillas delanteras', 50]], [uso(3, 1)], 30);
+    agregarServicio(1, 'maintenance', 'engine', fecha(0, 1), 31800, 'Service completo', [['Service de 30.000 km', 60]], [uso(1, 1), uso(2, 1)], 30);
+
+    // Hilux: mezcla de mantenimiento y reparación.
+    agregarServicio(2, 'repair', 'suspension', fecha(5, 10), 70000, 'Cambio de amortiguadores', [['Amortiguadores delanteros', 120]], [], 60);
+    agregarServicio(2, 'maintenance', 'engine', fecha(4, 10), 73000, 'Cambio de aceite', [['Aceite y filtro', 50]], [uso(1, 2), uso(2, 1)], 30);
+    agregarServicio(2, 'repair', 'brakes', fecha(2, 10), 75500, 'Discos y pastillas', [['Discos de freno', 150]], [uso(3, 1)], 80);
+    agregarServicio(2, 'maintenance', 'engine', fecha(0, 1), 77500, 'Cambio de filtros', [['Filtro de aire', 40]], [uso(2, 1)], 20);
+
+    // Moto: dos servicios y uno pendiente.
+    agregarServicio(3, 'maintenance', 'engine', fecha(4, 15), 8000, 'Cambio de aceite', [['Aceite de motor', 25]], [], 10);
+    agregarServicio(3, 'maintenance', 'tires', fecha(1, 15), 9500, 'Cambio de cubierta', [['Cubierta trasera', 60]], [], 20);
+    agregarServicio(3, 'maintenance', 'tires', fecha(0, 1), 9700, 'Cubierta delantera', [['Cubierta delantera', 60]], [], 20);
+    agregarServicio(3, 'repair', 'electrical', fecha(0, 1), 9800, 'Revisar luces', [['Diagnóstico eléctrico', 30]], [], 0, 'pending');
+
+    // Lectura del año anterior: permite calcular los kilómetros del año actual.
+    const anioAnterior = new Date(hoy.getFullYear() - 1, 11, 20, 9, 0);
+    cargas.push({ id: ++idCarga, vehicleId: 1, date: local(anioAnterior), odometer: 26000, liters: 30, unitPrice: 1.3, totalCost: 39, fullTank: true, gasStation: 'Estación Central', fuelType: 'gasoline', notes: 'Cierre de año', createdAt: ahora, updatedAt: ahora });
+    cargas.push({ id: ++idCarga, vehicleId: 2, date: local(anioAnterior), odometer: 66000, liters: 55, unitPrice: 1.2, totalCost: 66, fullTank: true, gasStation: 'Estación Central', fuelType: 'diesel', notes: 'Cierre de año', createdAt: ahora, updatedAt: ahora });
+    cargas.push({ id: ++idCarga, vehicleId: 3, date: local(anioAnterior), odometer: 7000, liters: 8, unitPrice: 1.2, totalCost: 9.6, fullTank: true, gasStation: 'Estación Central', fuelType: 'gasoline', notes: 'Cierre de año', createdAt: ahora, updatedAt: ahora });
+
+    // Cargas de combustible (tanque lleno) con odómetro ascendente.
+    agregarCarga(1, fecha(5, 6), 28000, 35, 42, 'gasoline');
+    agregarCarga(1, fecha(3, 6), 29200, 32, 40, 'gasoline');
+    agregarCarga(1, fecha(1, 6), 30500, 30, 45, 'gasoline');
+    agregarCarga(1, fecha(0, 1), 31800, 28, 42, 'gasoline');
+    agregarCarga(2, fecha(5, 12), 70000, 60, 72, 'diesel');
+    agregarCarga(2, fecha(3, 12), 73000, 55, 66, 'diesel');
+    agregarCarga(2, fecha(1, 12), 75500, 58, 70, 'diesel');
+    agregarCarga(2, fecha(0, 1), 77500, 60, 72, 'diesel');
+    agregarCarga(3, fecha(4, 16), 8000, 10, 12, 'gasoline');
+    agregarCarga(3, fecha(1, 16), 9500, 9, 11, 'gasoline');
+
+    const vehiculo = (id, alias, brand, model, year, plate, type, fuelType, currentOdometer) => ({
+      id, alias, brand, model, year, plate, type, fuelType, currentOdometer, image: '',
+      notes: 'Datos ficticios', registrationDate: '2026-01-01T00:00:00.000Z', active: true, createdAt: ahora, updatedAt: ahora
+    });
+
     return {
       schemaVersion: 2, app: 'vehicle-maintenance', exportedAt: ahora, preferences: {},
       data: {
-        vehicles: [{ id: 1, alias: 'Vehículo ejemplo', brand: 'Ejemplo', model: 'Demo', year: 2024, plate: 'EJEMPLO1', type: 'car', fuelType: 'gasoline', currentOdometer: 12000, image: '', notes: 'Datos ficticios', registrationDate: '2026-01-01T00:00:00.000Z', active: true, createdAt: ahora, updatedAt: ahora }],
-        services: [{ id: 1, vehicleId: 1, type: 'maintenance', category: 'engine', date: local(inicioMes), odometer: 10000, workshop: 'Taller ejemplo', description: 'Mantenimiento ejemplo', tasks: [{ name: 'Cambio de aceite', cost: 45, notes: '' }], partsUsed: [{ partId: 1, name: 'Filtro ejemplo', quantity: 1, unitCost: 25, totalCost: 25 }], laborCost: 30, status: 'completed', completedAt: ahora, notes: '', totalCost: 100, createdAt: ahora, updatedAt: ahora }],
-        parts: [{ id: 1, name: 'Filtro ejemplo', partNumber: 'EJ-1', brand: '', category: 'filters', supplier: '', unitCost: 25, stock: 3, minStock: 1, notes: '', createdAt: ahora, updatedAt: ahora }],
-        fuelLogs: [{ id: 1, vehicleId: 1, date: local(hoy), odometer: 11000, liters: 30, unitPrice: 1.3333, totalCost: 40, fullTank: true, gasStation: 'Gasolinera ejemplo', fuelType: 'gasoline', notes: '', createdAt: ahora, updatedAt: ahora }]
+        vehicles: [
+          vehiculo(1, 'Corolla', 'Toyota', 'Corolla', 2024, 'COR123', 'car', 'gasoline', 32600),
+          vehiculo(2, 'Hilux', 'Toyota', 'Hilux', 2022, 'HIL456', 'pickup', 'diesel', 78400),
+          vehiculo(3, 'Moto', 'Yamaha', 'FZ', 2023, 'MOT789', 'motorcycle', 'gasoline', 9900)
+        ],
+        services: servicios,
+        parts: partes,
+        fuelLogs: cargas
       }
     };
   }

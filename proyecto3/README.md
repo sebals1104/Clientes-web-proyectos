@@ -20,7 +20,7 @@ Sebastián completó sus issues, incluido **#72 PWA**. **#71 está `closed` como
 - la URL Netlify sirve el snapshot de `main` (`En Marcha`, `en-marcha-app-shell-v8`);
 - `docs/screenshots/` contiene capturas de las 12 vistas (`1440 × 900`, PNG);
 - los repuestos son un **inventario global con stock** y cada servicio registra los repuestos usados;
-- en la **primera visita**, si la base está vacía, se cargan datos de ejemplo ficticios (vehículo, servicio, repuesto y carga). Se pueden borrar desde Ajustes y no se reponen solos;
+- en la **primera visita**, si la base está vacía, se cargan datos de ejemplo ficticios (3 vehículos, 12 servicios de seis meses, 6 repuestos y 13 cargas) para poblar gráficos e historial. Se pueden borrar desde Ajustes y no se reponen solos;
 - la evidencia de los 16 escenarios de **#73** está publicada en la issue (16/16).
 
 

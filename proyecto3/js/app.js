@@ -30,13 +30,16 @@
 
   // Carga los datos de ejemplo una sola vez, cuando la base está vacía.
   // La marca en LocalStorage sobrevive a «Borrar todo», así que no se reponen.
+  // La versión 2 reemplaza el ejemplo antiguo (una sola fila) por el variado.
   async function sembrarDatosIniciales() {
     const marca = 'vm.demoInicial';
+    let version = null;
     try {
-      if (localStorage.getItem(marca) === '1') return;
+      version = localStorage.getItem(marca);
     } catch (_) {
       return;
     }
+    if (version === '2') return;
 
     try {
       const [vehiculos, servicios, repuestos, cargas] = await Promise.all([
@@ -46,7 +49,11 @@
         DB.todos('fuelLogs')
       ]);
       const vacio = vehiculos.length === 0 && servicios.length === 0 && repuestos.length === 0 && cargas.length === 0;
-      if (vacio && typeof Respaldo !== 'undefined' && typeof VistaSettings === 'function') {
+      const demoAntiguo = version === '1' &&
+        vehiculos.length === 1 && servicios.length === 1 && repuestos.length === 1 && cargas.length === 1 &&
+        vehiculos[0].alias === 'Vehículo ejemplo' && repuestos[0].name === 'Filtro ejemplo';
+      const correspondeSembrar = version === null ? vacio : demoAntiguo;
+      if (correspondeSembrar && typeof Respaldo !== 'undefined' && typeof VistaSettings === 'function') {
         await Respaldo.importar(VistaSettings.datosEjemplo(), { aplicarPreferencias: false });
       }
     } catch (error) {
@@ -54,7 +61,7 @@
     }
 
     try {
-      localStorage.setItem(marca, '1');
+      localStorage.setItem(marca, '2');
     } catch (_) {
       // Sin LocalStorage la aplicación sigue funcionando sin la marca.
     }
