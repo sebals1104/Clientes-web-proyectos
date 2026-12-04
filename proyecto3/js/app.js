@@ -26,6 +26,16 @@
   function aplicarTema(tema) {
     const esOscuro = tema === 'dark';
     document.documentElement.setAttribute('data-tema', esOscuro ? 'oscuro' : 'claro');
+    // `only` impide que el navegador aplique su modo oscuro automático
+    // (Chrome/Samsung) y deje el tema claro "oscurecido".
+    document.documentElement.style.colorScheme = esOscuro ? 'only dark' : 'only light';
+    const metaColor = document.querySelector('meta[name="theme-color"]');
+    if (metaColor) {
+      const fondo = getComputedStyle(document.documentElement)
+        .getPropertyValue('--color-fondo')
+        .trim();
+      if (fondo) metaColor.setAttribute('content', fondo);
+    }
   }
 
   // Carga los datos de ejemplo una sola vez, cuando la base está vacía.

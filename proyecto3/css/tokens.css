@@ -41,6 +41,7 @@
 
 :root {
   color-scheme: light;
+  color-scheme: only light;
 
   /* ---------- Superficies ---------- */
   --color-fondo:            #F4F6F8; /* lienzo de la aplicación */
@@ -165,6 +166,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-tema="claro"]) {
     color-scheme: dark;
+    color-scheme: only dark;
 
     --color-fondo:            #0F1216;
     --color-superficie:       #171C22;
@@ -215,6 +217,7 @@
 /* Tema oscuro forzado desde Ajustes (#70), sin depender del sistema. */
 :root[data-tema="oscuro"] {
   color-scheme: dark;
+  color-scheme: only dark;
 
   --color-fondo:            #0F1216;
   --color-superficie:       #171C22;

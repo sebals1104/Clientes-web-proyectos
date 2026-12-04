@@ -6,8 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>En Marcha — Control de mantenimiento de vehículos</title>
   <meta name="description" content="En Marcha: controla el mantenimiento, los repuestos, el combustible y los gastos de tus vehículos.">
-  <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0F1216" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4F6F8">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
@@ -15,6 +14,21 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="En Marcha">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- Aplica el tema guardado antes del primer render para evitar destellos
+       y para que el navegador no lo "oscurezca" automáticamente. -->
+  <script>
+    (function () {
+      var tema = 'claro';
+      try {
+        var guardado = JSON.parse(localStorage.getItem('vm.prefs') || 'null');
+        if (guardado && guardado.theme === 'dark') tema = 'oscuro';
+      } catch (error) { /* sin preferencias: claro */ }
+      document.documentElement.setAttribute('data-tema', tema);
+      document.documentElement.style.colorScheme = tema === 'oscuro' ? 'only dark' : 'only light';
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', tema === 'oscuro' ? '#0F1216' : '#F4F6F8');
+    })();
+  </script>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/styles.css">
 </head>

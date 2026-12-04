@@ -174,7 +174,16 @@ class VistaSettings {
 
   // Aplica claro/oscuro sin alterar el CSS propio de otros componentes.
   aplicarTema(tema) {
-    document.documentElement.setAttribute('data-tema', tema === 'dark' ? 'oscuro' : 'claro');
+    const esOscuro = tema === 'dark';
+    document.documentElement.setAttribute('data-tema', esOscuro ? 'oscuro' : 'claro');
+    document.documentElement.style.colorScheme = esOscuro ? 'only dark' : 'only light';
+    const metaColor = document.querySelector('meta[name="theme-color"]');
+    if (metaColor) {
+      const fondo = getComputedStyle(document.documentElement)
+        .getPropertyValue('--color-fondo')
+        .trim();
+      if (fondo) metaColor.setAttribute('content', fondo);
+    }
   }
 
   // Sincroniza controles con Prefs, sin convertir históricos.
