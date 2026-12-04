@@ -351,7 +351,7 @@ class VistaHistory {
 
     const principal = document.createElement('span');
     principal.className = 'registro__principal';
-    principal.textContent = entrada.titulo + (entrada.pendiente ? ' · Pendiente' : '');
+    principal.textContent = entrada.titulo;
 
     const secundario = document.createElement('span');
     secundario.className = 'registro__secundario';
