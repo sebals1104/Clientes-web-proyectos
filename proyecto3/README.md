@@ -18,8 +18,8 @@ La integración principal está completada en `main`. `index.html` carga shell *
 Sebastián completó sus issues, incluido **#72 PWA**, y `app.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `_headers`, componentes e iconos están en `main`. Tus issues abiertas son **#71** y **#73**. Pendiente de mi issue:
 
 - hay URL pública Netlify [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/), pero el snapshot accesible no coincide todavía con `main` (`En Marcha` vs `Bitácora`);
-- `docs/screenshots/` está reservado, pero aún no contiene capturas;
-- faltan capturas, redeploy del snapshot actual y validación final para cerrar #71;
+- `docs/screenshots/` contiene capturas de las 12 vistas (`1440 × 900`, PNG);
+- falta redeploy del snapshot actual y validación final para cerrar #71;
 - faltan evidencia de los 16 escenarios y validación general para cerrar #73.
 
 ## Requisitos
@@ -65,8 +65,8 @@ Publica el contenido de `proyecto3/` en un host estático (GitHub Pages, Netlify
 - Conserva `_headers`, `manifest.webmanifest`, `sw.js`, `vendor/qrcode.js`, iconos PWA y `docs/screenshots`. Si el host no soporta `_headers`, configura equivalentes MIME `application/manifest+json` y `Cache-Control` sin caché para `sw.js`, `index.html` y manifest.
 - No hay API backend, variables secretas ni claves que publicar. Los datos viven en el navegador de cada usuario.
 - **Despliegue Netlify (PWA):** [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/). URL proporcionada por el usuario y accesible; sirve `manifest.webmanifest`, `sw.js`, app shell y PWA. `_headers` es soportado por Netlify.
-  - **Snapshot pendiente:** el despliegue accesible todavía muestra `En Marcha` y `en-marcha-app-shell-v1`, mientras `main` actual usa `Bitácora` y `bitacora-app-shell-v4`. Hay que redesplegar `main` y volver a verificar antes de cerrar #71.
-  - La URL no acredita por sí sola las capturas ni la validación #73; #71 sigue requiriendo capturas y validación final.
+  - **Snapshot pendiente:** el despliegue accesible todavía muestra `En Marcha` y `en-marcha-app-shell-v3`, mientras `main` actual usa `Bitácora` y `bitacora-app-shell-v4`. Hay que redesplegar `main` y volver a verificar antes de cerrar #71.
+  - La URL no acredita por sí sola la validación #73; #71 incluye README, capturas, despliegue y validación final.
 
 ## Rutas SPA
 
@@ -167,6 +167,8 @@ Sin módulos ES ni `import`/`export`; los scripts se cargan en orden con `<scrip
 
 Cada componente es una clase con constructor `(contenedor, props)` y métodos `crear()`, `render()`, `configurarEventos()`, `destruir()`. Un componente no modifica el DOM interno de otro. `destruir()` quita listeners, destruye hijos y, cuando aplica, instancias de Chart.js. Las vistas restaurables exponen `obtenerEstado()`. La comunicación usa `CustomEvent` **burbujeante** con `detail`; no se consulta ni se manipula el DOM de un componente hermano. `ChartCard` destruye la instancia anterior antes de redibujar y las vistas destruyen gráficos al salir.
 
+Componentes disponibles: `Modal`, `ConfirmDialog`, `Toast`, `LoadingState`, `EmptyState`, `ErrorState`, `FilterBar`, `VehicleCard`, `ChartCard`, `CustomSelect`, `CustomDate`, `CustomAutocomplete`, `InstallPrompt`, `OfflineBanner`, `UpdateToast`, `CodigoQR`, `FormularioVehiculo`, `FormularioServicio`, `BarraNavegacion` (`app.js`, no archivo propio) y las **12 vistas**. `app.js` es el punto de entrada; no es un pseudocomponente visual.
+
 ### JavaScript asíncrono
 
 Toda operación async usa `async/await` + `try/catch`. Operaciones independientes usan `Promise.all` o `Promise.allSettled` cuando corresponde. No se usa `.then()` en las vistas ni componentes nuevos; la infraestructura `DB` existente no se reescribe. Los errores se comunican al usuario con `Toast`, `ErrorState`, mensajes de formulario o `ConfirmDialog`, sin `alert`, `window.confirm` ni `window.prompt`; la confirmación destructiva se implementa con `ConfirmDialog`. `beforeinstallprompt` / `event.prompt()` es API nativa de instalación PWA, no `window.prompt`. No se usa `eval`, `new Function` ni `document.write`.
@@ -222,6 +224,25 @@ Valores por defecto:
 `VistaSettings` (#70) permite configurar tema, unidad km/mi, moneda, formato de fecha y vehículo por defecto. `theme: dark` aplica tema oscuro; claro fuerza `data-tema="claro"`. `Prefs.actualizar`, `Prefs.reemplazar`, `Prefs.borrar` guardan preferencias; no se guardan vehículos, servicios, repuestos ni cargas en LocalStorage.
 
 **Unidad y moneda son solo presentación/captura.** km/mi no convierte históricos; `Odometro.kilometrosPorMilla = 1.609344`; los datos internos se guardan en km enteros. Cambiar moneda no convierte importes históricos ni recálculos. `Dinero` y `Odometro` usan `Intl`. `VistaSettings.monedasDisponibles()` ofrece **USD (dólares), VES (bolívares) y EUR (euros)**. Los formatos de fecha disponibles son `dd/MM/yyyy`, `MM/dd/yyyy`, `yyyy-MM-dd`. Otros valores `vm.*` no se usan para datos de negocio.
+
+## Capturas
+
+Capturas locales de `main`, sin datos reales, **1440 × 900 PNG**. Las rutas sin registro muestran sus estados vacíos/error. No se incluye información personal. No se afirma revisión visual automatizada; los PNG se comprueban como imágenes válidas y dimensiones.
+
+| Vista | Captura |
+|---|---|
+| Resumen `#/dashboard` | [`docs/screenshots/01-resumen.png`](docs/screenshots/01-resumen.png) |
+| Vehículos `#/vehicles` | [`docs/screenshots/02-vehiculos.png`](docs/screenshots/02-vehiculos.png) |
+| Detalle vehículo `#/vehicle/:id` | [`docs/screenshots/03-vehiculo-detalle.png`](docs/screenshots/03-vehiculo-detalle.png) |
+| Servicios `#/services` | [`docs/screenshots/04-servicios.png`](docs/screenshots/04-servicios.png) |
+| Nuevo servicio `#/service/new` | [`docs/screenshots/05-nuevo-servicio.png`](docs/screenshots/05-nuevo-servicio.png) |
+| Detalle servicio `#/service/:id` | [`docs/screenshots/06-servicio-detalle.png`](docs/screenshots/06-servicio-detalle.png) |
+| Repuestos `#/parts` | [`docs/screenshots/07-repuestos.png`](docs/screenshots/07-repuestos.png) |
+| Nuevo repuesto `#/part/new` | [`docs/screenshots/08-nuevo-repuesto.png`](docs/screenshots/08-nuevo-repuesto.png) |
+| Detalle repuesto `#/part/:id` | [`docs/screenshots/09-repuesto-detalle.png`](docs/screenshots/09-repuesto-detalle.png) |
+| Combustible `#/fuel` | [`docs/screenshots/10-combustible.png`](docs/screenshots/10-combustible.png) |
+| Historial `#/history` | [`docs/screenshots/11-historial.png`](docs/screenshots/11-historial.png) |
+| Ajustes `#/settings` | [`docs/screenshots/12-ajustes.png`](docs/screenshots/12-ajustes.png) |
 
 ## Respaldo
 
@@ -326,7 +347,7 @@ node --check js/views/VistaPartDetail.js
 Proyecto 3 usa issues `proyecto-3` + `fase-0`…`fase-5`. **#46–#73** están organizados por fases; estado actual consultar GitHub, no inferir por este README. Andrés y Sebastián trabajan en pareja sin pisar archivos ajenos; `db.js` no se cambia sin coordinación. Antes de push, quitar páginas temporales. Cerrar issues solo con aprobación.
 
 - #70 ya implementada `VistaSettings`; cierre administrativo no implica que #71/#73 estén completas.
-- **#71**: README + `docs/screenshots` + enlace de despliegue; la URL Netlify está registrada, pero el snapshot necesita redeploy y este archivo no crea capturas.
+- **#71**: README + `docs/screenshots` + enlace de despliegue; la URL Netlify está registrada, las 12 capturas están incluidas, pero el snapshot necesita redeploy y validación final.
 - **#72**: PWA completada por Sebastián; requiere HTTPS o `localhost`, no `file://`; `manifest`, `sw`, `_headers`, iconos, instalación, offline, actualización y QR están en `main`.
 - **#73**: 16 escenarios, restricciones, reparto de commits, `git shortlog -sn --all`, no >80 % en una persona; no se puede cerrar sin pruebas y evidencia. La integración `app.js`, `BarraNavegacion`, carga de scripts y `Router.registrar` ya está en `main`; no implica que los 16 escenarios estén validados.
 - Tus pendientes son #71/#73; no reabrir ni modificar #72 ni archivos de Sebastián sin coordinación.
