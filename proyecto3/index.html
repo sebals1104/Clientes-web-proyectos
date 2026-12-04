@@ -8,6 +8,13 @@
   <meta name="description" content="Bitácora: controla el mantenimiento, los repuestos, el combustible y los gastos de tus vehículos.">
   <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0F1216" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bitácora">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -47,10 +54,48 @@
   <script src="js/data/fuelLogs.js"></script>
   <script src="js/data/backup.js"></script>
 
-  <!--
-    Las capas de datos (js/data/), dominio (js/domain/), infraestructura
-    (js/core/), componentes (js/components/), vistas (js/views/) y el punto
-    de entrada (js/app.js) se conectan en las fases siguientes.
-  -->
+  <!-- Infraestructura y componentes PWA (#72) -->
+  <script src="js/core/dom.js"></script>
+  <script src="js/core/Router.js"></script>
+  <script src="js/core/instalacion.js"></script>
+  <script src="js/components/LoadingState.js"></script>
+  <script src="js/components/EmptyState.js"></script>
+  <script src="js/components/ErrorState.js"></script>
+  <script src="js/components/Modal.js"></script>
+  <script src="js/components/ConfirmDialog.js"></script>
+  <script src="js/components/Toast.js"></script>
+  <script src="js/components/FilterBar.js"></script>
+  <script src="js/components/VehicleCard.js"></script>
+  <script src="js/components/ChartCard.js"></script>
+  <script src="js/components/CustomSelect.js"></script>
+  <script src="js/components/CustomDate.js"></script>
+  <script src="js/components/CustomAutocomplete.js"></script>
+  <script src="js/components/InstallPrompt.js"></script>
+  <script src="js/components/OfflineBanner.js"></script>
+  <script src="js/components/UpdateToast.js"></script>
+  <script src="js/components/CodigoQR.js"></script>
+  <script src="js/core/pwa.js"></script>
+
+  <!-- Gráficos (Chart.js local) y vistas -->
+  <script src="vendor/chart.umd.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="js/views/formularioVehiculo.js"></script>
+  <script src="js/views/formularioServicio.js"></script>
+  <script src="js/views/graficosResumen.js"></script>
+  <script src="js/views/VistaResumen.js"></script>
+  <script src="js/views/VistaVehiculos.js"></script>
+  <script src="js/views/VistaVehiculoDetalle.js"></script>
+  <script src="js/views/VistaServicios.js"></script>
+  <script src="js/views/VistaServicioFormulario.js"></script>
+  <script src="js/views/VistaServicioDetalle.js"></script>
+  <script src="js/views/VistaParts.js"></script>
+  <script src="js/views/VistaPartForm.js"></script>
+  <script src="js/views/VistaPartDetail.js"></script>
+  <script src="js/views/VistaFuel.js"></script>
+  <script src="js/views/VistaHistory.js"></script>
+  <script src="js/views/VistaSettings.js"></script>
+
+  <!-- Arranque de la SPA -->
+  <script src="js/app.js"></script>
 </body>
 </html>

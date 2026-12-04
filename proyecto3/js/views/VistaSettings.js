@@ -14,6 +14,7 @@ class VistaSettings {
     this.componentes = {};
     this.oyentes = [];
     this.token = 0;
+    this.quitarSuscripcionInstalacion = null;
     this.destruido = false;
   }
 
@@ -26,6 +27,7 @@ class VistaSettings {
     this.contenedor.appendChild(raiz);
     this.preferencias = Prefs.leer();
     this.crearEstructura();
+    this.configurarInstalacion();
     this.crearDialogos();
     this.componentes.toast = new Toast(this.contenedor, {});
     this.componentes.toast.crear();
@@ -53,11 +55,68 @@ class VistaSettings {
     this.escuchar(this.raiz, 'click', evento => {
       const ejemplo = evento.target.closest('button[data-accion="datos-ejemplo"]');
       if (ejemplo) this.abrirDatosEjemplo(ejemplo);
+      const instalar = evento.target.closest('button[data-accion="instalar-app"]');
+      if (instalar === this.elementos.instalarApp) this.instalarApp();
       const borrar = evento.target.closest('button[data-accion="borrar-todo"]');
       if (borrar === this.elementos.borrarTodo) this.abrirBorrado(borrar);
     });
     this.escuchar(this.elementos.estado, 'reintentar', () => this.cargar());
     this.escuchar(this.elementos.campoBorrado, 'input', () => this.validarFraseBorrado());
+  }
+
+  // Suscribe la sección Aplicación a los cambios del estado de instalación.
+  configurarInstalacion() {
+    if (typeof Instalacion !== 'object') { this.renderAplicacion(); return; }
+    Instalacion.iniciar();
+    this.quitarSuscripcionInstalacion = Instalacion.alCambiar(() => this.renderAplicacion());
+    this.renderAplicacion();
+  }
+
+  // Pinta el botón y la ayuda según si la app se puede instalar o ya está puesta.
+  renderAplicacion() {
+    const boton = this.elementos.instalarApp;
+    const estadoTexto = this.elementos.estadoInstalacion;
+    if (!boton || !estadoTexto) return;
+    const estado = typeof Instalacion === 'object'
+      ? Instalacion.estado()
+      : { disponible: false, instalada: false, plataforma: 'escritorio', contextoSeguro: false };
+    if (estado.instalada) {
+      boton.disabled = true;
+      estadoTexto.textContent = 'Bitácora ya está instalada en este dispositivo.';
+      return;
+    }
+    if (!estado.contextoSeguro) {
+      boton.disabled = true;
+      estadoTexto.textContent = 'El navegador solo permite instalar la app desde una dirección HTTPS. Abre la versión publicada para instalarla en el teléfono.';
+      return;
+    }
+    boton.disabled = false;
+    if (estado.disponible) {
+      estadoTexto.textContent = 'El navegador permite instalar Bitácora ahora mismo.';
+      return;
+    }
+    estadoTexto.textContent = estado.plataforma === 'ios'
+      ? 'En iPhone o iPad: toca Compartir y elige «Agregar a pantalla de inicio».'
+      : 'Abre el menú del navegador y elige «Instalar aplicación» o «Agregar a pantalla de inicio».';
+  }
+
+  // Pide la instalación nativa o explica cómo instalarla si no está disponible.
+  async instalarApp() {
+    if (typeof Instalacion !== 'object') return;
+    if (Instalacion.instalada()) {
+      this.componentes.toast.mostrar('Bitácora ya está instalada.', 'info');
+      return;
+    }
+    if (!Instalacion.disponible()) {
+      this.componentes.toast.mostrar(this.elementos.estadoInstalacion.textContent || 'Instalación no disponible.', 'aviso');
+      return;
+    }
+    const resultado = await Instalacion.solicitar();
+    if (this.destruido) return;
+    if (resultado === 'accepted') this.componentes.toast.mostrar('Instalando Bitácora…', 'exito');
+    else if (resultado === 'dismissed') this.componentes.toast.mostrar('Instalación cancelada.', 'aviso');
+    else if (resultado === 'error') this.componentes.toast.mostrar('No se pudo abrir la instalación.', 'error');
+    this.renderAplicacion();
   }
 
   // Carga vehículos y, en paralelo, el estado de almacenamiento.
@@ -309,6 +368,13 @@ class VistaSettings {
     }
   }
 
+  // Devuelve la URL pública de la app para el QR, sin hash ni archivo final.
+  static urlAplicacion() {
+    if (typeof location === 'undefined') return '';
+    try { return new URL('.', location.href).href; }
+    catch (_) { return String(location.origin || ''); }
+  }
+
   // Consulta navigator.storage.persisted cuando existe.
   static async persistenciaActual() {
     if (typeof navigator === 'undefined' || !navigator.storage || typeof navigator.storage.persisted !== 'function') return null;
@@ -329,11 +395,13 @@ class VistaSettings {
     };
   }
 
-  // Monedas soportadas por el runtime, con lista segura si no existe.
+  // Monedas disponibles en la aplicación: dólares, bolívares y euros.
   static monedasDisponibles() {
-    let codigos = ['USD', 'EUR', 'GBP', 'COP', 'MXN', 'ARS', 'CLP', 'BRL', 'CAD', 'AUD', 'JPY', 'CHF'];
-    try { if (typeof Intl.supportedValuesOf === 'function') codigos = Intl.supportedValuesOf('currency'); } catch (_) { /* conservar lista */ }
-    return codigos.slice().sort().map(codigo => ({ valor: codigo, etiqueta: codigo }));
+    return [
+      { valor: 'USD', etiqueta: 'Dólares (USD)' },
+      { valor: 'VES', etiqueta: 'Bolívares (VES)' },
+      { valor: 'EUR', etiqueta: 'Euros (EUR)' }
+    ];
   }
 
   // Formatea bytes con Intl; no asume disponibilidad del navegador.
@@ -370,6 +438,33 @@ class VistaSettings {
     nota.textContent = 'La conversión km/mi solo afecta presentación y captura. No convierte históricos ni cambia importes.'; seccion.appendChild(nota);
     formulario.appendChild(seccion); raiz.appendChild(formulario);
 
+    const urlAplicacion = VistaSettings.urlAplicacion();
+    const aplicacion = this.crearSeccion('Aplicación', 'Instalación como aplicación');
+    const introAplicacion = document.createElement('p'); introAplicacion.className = 'vista-ajustes__nota';
+    introAplicacion.textContent = 'Instala Bitácora en este dispositivo para abrirla desde su propio ícono, sin la barra del navegador.';
+    aplicacion.appendChild(introAplicacion);
+    const accionesAplicacion = document.createElement('div'); accionesAplicacion.className = 'vista-ajustes__acciones';
+    const instalarApp = this.crearBoton('instalar-app', 'Instalar como app', accionesAplicacion);
+    aplicacion.appendChild(accionesAplicacion);
+    const estadoInstalacion = document.createElement('p'); estadoInstalacion.className = 'vista-ajustes__resumen';
+    estadoInstalacion.id = 'ajustes-instalar-estado';
+    estadoInstalacion.setAttribute('aria-live', 'polite'); estadoInstalacion.textContent = 'Comprobando instalación…';
+    aplicacion.appendChild(estadoInstalacion);
+
+    const bloqueQr = document.createElement('div'); bloqueQr.className = 'vista-ajustes__qr';
+    const tituloQr = document.createElement('h4'); tituloQr.textContent = 'Compartir la app'; bloqueQr.appendChild(tituloQr);
+    const qr = typeof CodigoQR === 'function' ? new CodigoQR(bloqueQr, { texto: urlAplicacion, clase: 'vista-ajustes__qr-imagen' }) : null;
+    if (qr) qr.crear();
+    const enlaceQr = document.createElement('a'); enlaceQr.className = 'vista-ajustes__qr-enlace';
+    enlaceQr.href = urlAplicacion; enlaceQr.textContent = urlAplicacion;
+    bloqueQr.appendChild(enlaceQr);
+    const notaQr = document.createElement('p'); notaQr.className = 'vista-ajustes__nota';
+    notaQr.textContent = 'Escanea el código con la cámara de un teléfono para abrir Bitácora ahí y elegir «Instalar como app».';
+    bloqueQr.appendChild(notaQr);
+    aplicacion.appendChild(bloqueQr);
+    raiz.appendChild(aplicacion);
+    if (qr) this.componentes.qr = qr;
+
     const respaldo = this.crearSeccion('Respaldo', 'Respaldo local'); const acciones = document.createElement('div'); acciones.className = 'vista-ajustes__acciones';
     const exportar = this.crearBoton('exportar', 'Exportar respaldo', acciones);
     const etiquetaArchivo = document.createElement('label'); etiquetaArchivo.className = 'vista-ajustes__archivo'; etiquetaArchivo.textContent = 'Importar respaldo (JSON)';
@@ -391,7 +486,8 @@ class VistaSettings {
 
     Object.assign(this.elementos, {
       theme: tema.control, distanceUnit: unidad.control, currency: moneda.control, dateFormat: formato.control, defaultVehicleId: vehiculo.control,
-      formulario, exportar, archivo, resumenArchivo, pedirPersistencia, almacenamiento, estado, borrarTodo
+      formulario, exportar, archivo, resumenArchivo, pedirPersistencia, almacenamiento, estado, borrarTodo,
+      instalarApp, estadoInstalacion
     });
   }
 
@@ -455,6 +551,7 @@ class VistaSettings {
   // Libera diálogos, eventos y saca la vista del DOM.
   destruir() {
     this.destruido = true; this.token++; this.respaldoPendiente = null;
+    if (this.quitarSuscripcionInstalacion) { this.quitarSuscripcionInstalacion(); this.quitarSuscripcionInstalacion = null; }
     Object.values(this.componentes).forEach(c => { if (c && typeof c.destruir === 'function') c.destruir(); }); this.componentes = {};
     this.oyentes.forEach(o => o.elemento.removeEventListener(o.tipo, o.funcion)); this.oyentes = [];
     if (this.raiz && this.raiz.parentNode) this.raiz.parentNode.removeChild(this.raiz);

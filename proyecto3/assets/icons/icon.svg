@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Bitácora">
+  <rect width="512" height="512" rx="108" fill="#0E6E6E"/>
+  <rect x="40" y="40" width="432" height="432" rx="84" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="8"/>
+  <!-- Cuaderno / bitácora -->
+  <rect x="136" y="96" width="240" height="320" rx="28" fill="#FFFFFF"/>
+  <rect x="136" y="96" width="44" height="320" rx="14" fill="#A85B00"/>
+  <!-- Líneas de registro -->
+  <rect x="204" y="156" width="132" height="20" rx="10" fill="#0E6E6E"/>
+  <rect x="204" y="204" width="104" height="16" rx="8" fill="#4C5762" fill-opacity="0.55"/>
+  <rect x="204" y="242" width="124" height="16" rx="8" fill="#4C5762" fill-opacity="0.55"/>
+  <!-- Emblema de llave / taller -->
+  <circle cx="304" cy="332" r="56" fill="#0E6E6E"/>
+  <path d="M324 312a22 22 0 0 0-28 28l-22 22a6 6 0 0 0 8 8l22-22a22 22 0 0 0 28-28l-11 11-9-9 12-10z" fill="#FFFFFF"/>
+</svg>
