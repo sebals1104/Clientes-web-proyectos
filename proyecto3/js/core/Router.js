@@ -8,7 +8,7 @@ class Router {
     if (!contenedor) throw new Error('Router necesita un contenedor.');
     const opciones = props || {};
     this.contenedor = contenedor;
-    this.tituloBase = opciones.tituloBase || 'Bitácora';
+    this.tituloBase = opciones.tituloBase || 'En Marcha';
     this.porDefecto = opciones.porDefecto || 'dashboard';
     this.rutas = [];
     this.vista = null;

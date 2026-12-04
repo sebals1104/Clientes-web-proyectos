@@ -90,13 +90,12 @@ class VistaVehiculoDetalle {
       return;
     }
 
-    const [servicios, cargas, repuestos] = await Promise.all([
+    const [servicios, cargas] = await Promise.all([
       Servicios.listar({ vehicleId: this.id }),
-      FuelLogs.listar({ vehicleId: this.id }),
-      Repuestos.listar({ vehicleId: this.id })
+      FuelLogs.listar({ vehicleId: this.id })
     ]);
     if (this.destruido) return;
-    this.datos = { servicios, cargas, repuestos };
+    this.datos = { servicios, cargas };
     this.render();
   }
 
@@ -208,10 +207,8 @@ class VistaVehiculoDetalle {
 
   // Crea el resumen de gastos del vehículo.
   crearTotales() {
-    const porParte = {};
-    this.datos.repuestos.forEach(p => { porParte[p.id] = p; });
     const serviciosCompletados = this.datos.servicios.filter(s => s.status === 'completed');
-    const gastoServicios = serviciosCompletados.reduce((s, sv) => s + Totales.costoServicio(sv, porParte), 0);
+    const gastoServicios = serviciosCompletados.reduce((s, sv) => s + Totales.costoServicio(sv), 0);
     const gastoCombustible = this.datos.cargas.reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
 
     const seccion = document.createElement('section');
@@ -328,9 +325,9 @@ class VistaVehiculoDetalle {
 
   // Abre el diálogo de eliminación con el impacto concreto.
   abrirEliminar(boton) {
-    const impacto = 'Se eliminarán ' + this.datos.servicios.length + (this.datos.servicios.length === 1 ? ' servicio, ' : ' servicios, ') +
-      this.datos.repuestos.length + (this.datos.repuestos.length === 1 ? ' repuesto y ' : ' repuestos y ') +
-      this.datos.cargas.length + (this.datos.cargas.length === 1 ? ' carga.' : ' cargas.');
+    const impacto = 'Se eliminarán ' + this.datos.servicios.length + (this.datos.servicios.length === 1 ? ' servicio y ' : ' servicios y ') +
+      this.datos.cargas.length + (this.datos.cargas.length === 1 ? ' carga.' : ' cargas.') +
+      ' Los repuestos usados volverán al inventario.';
     this.componentes.dialogo.detalle.textContent = impacto;
     this.componentes.dialogo.abrir(boton);
   }

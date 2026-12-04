@@ -163,12 +163,17 @@ class VistaHistory {
   construirEntradas() {
     const mapaVeh = new Map(this.vehiculos.map(v => [Number(v.id), v.alias]));
     const mapaPartes = new Map(this.repuestos.map(p => [Number(p.id), p]));
-    const porParteObj = {};
-    this.repuestos.forEach(p => { porParteObj[p.id] = p; });
 
     const entradasServicios = this.servicios.map(s => {
-      const repuestosAsoc = (s.partIds || []).map(pid => mapaPartes.get(Number(pid))).filter(Boolean);
-      const costo = Totales.costoServicio(s, porParteObj);
+      const usados = (s.partsUsed || []).map(uso => ({
+        partId: Number(uso.partId),
+        name: uso.name,
+        quantity: uso.quantity,
+        unitCost: uso.unitCost,
+        totalCost: uso.totalCost,
+        existe: mapaPartes.has(Number(uso.partId))
+      }));
+      const costo = Totales.costoServicio(s);
       const vehiculo = mapaVeh.get(Number(s.vehicleId)) || 'Vehículo';
       const cat = s.category ? Enums.etiquetaDe(Enums.categoriasServicio, s.category) : '';
       const titulo = s.description || cat || (s.type === 'repair' ? 'Reparación' : 'Mantenimiento');
@@ -194,10 +199,10 @@ class VistaHistory {
           cat,
           s.workshop,
           s.notes,
-          repuestosAsoc.map(p => p.name).join(' ')
+          usados.map(u => u.name).join(' ')
         ].join(' ').toLowerCase(),
         registro: s,
-        repuestosAsoc
+        repuestosUsados: usados
       };
     });
 
@@ -227,7 +232,7 @@ class VistaHistory {
           c.notes
         ].join(' ').toLowerCase(),
         registro: c,
-        repuestosAsoc: []
+        repuestosUsados: []
       };
     });
 
@@ -407,23 +412,28 @@ class VistaHistory {
     }
 
     const hRep = document.createElement('h4');
-    hRep.textContent = 'Repuestos asociados (' + entrada.repuestosAsoc.length + ')';
+    hRep.textContent = 'Repuestos usados (' + entrada.repuestosUsados.length + ')';
     contenido.appendChild(hRep);
 
-    if (entrada.repuestosAsoc.length === 0) {
+    if (entrada.repuestosUsados.length === 0) {
       const sinRep = document.createElement('p');
       sinRep.className = 'registro-item__meta';
-      sinRep.textContent = 'Este servicio no tiene repuestos asociados.';
+      sinRep.textContent = 'Este servicio no usó repuestos.';
       contenido.appendChild(sinRep);
     } else {
       const ulRep = document.createElement('ul');
       ulRep.className = 'historial-detalle__lista';
-      entrada.repuestosAsoc.forEach(p => {
+      entrada.repuestosUsados.forEach(p => {
         const item = document.createElement('li');
-        const enlace = document.createElement('a');
-        enlace.href = '#/repuestos/' + p.id;
-        enlace.textContent = p.name + ' (' + p.quantity + ' × ' + Dinero.formatear(p.unitCost) + ') — ' + Dinero.formatear(p.totalCost);
-        item.appendChild(enlace);
+        const detalle = p.name + ' (' + p.quantity + ' × ' + Dinero.formatear(p.unitCost) + ') — ' + Dinero.formatear(p.totalCost);
+        if (p.existe) {
+          const enlace = document.createElement('a');
+          enlace.href = '#/part/' + p.partId;
+          enlace.textContent = detalle;
+          item.appendChild(enlace);
+        } else {
+          item.textContent = detalle;
+        }
         ulRep.appendChild(item);
       });
       contenido.appendChild(ulRep);
@@ -433,7 +443,7 @@ class VistaHistory {
     pie.className = 'modal__acciones';
     const irServicio = document.createElement('a');
     irServicio.className = 'boton boton--primario';
-    irServicio.href = '#/servicios/' + s.id;
+    irServicio.href = '#/service/' + s.id;
     irServicio.textContent = 'Ir al servicio';
     pie.appendChild(irServicio);
     contenido.appendChild(pie);

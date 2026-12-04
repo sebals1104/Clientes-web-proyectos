@@ -80,7 +80,19 @@ class VehicleCard {
     estado.textContent = activo ? 'Activo' : 'Archivado';
 
     pie.append(odometro, estado);
-    cuerpo.append(titulo, detalle, pie);
+
+    // Acción rápida para archivar o reactivar sin entrar a la ficha.
+    const acciones = document.createElement('div');
+    acciones.className = 'tarjeta-vehiculo__acciones';
+    const alternar = document.createElement('button');
+    alternar.type = 'button';
+    alternar.className = 'tarjeta-vehiculo__accion';
+    alternar.dataset.accion = 'alternar-activo';
+    alternar.textContent = activo ? 'Archivar' : 'Reactivar';
+    alternar.setAttribute('aria-label', (activo ? 'Archivar ' : 'Reactivar ') + (this.vehiculo.alias || 'vehículo'));
+    acciones.appendChild(alternar);
+
+    cuerpo.append(titulo, detalle, pie, acciones);
     return cuerpo;
   }
 
@@ -127,9 +139,17 @@ class VehicleCard {
     return VehicleCard.formatoNumero.format(Number(valor) || 0) + ' km';
   }
 
-  // Registra el click del enlace y emite 'abrir' con el id del vehículo.
+  // Registra el click del enlace y el de la acción de archivar/reactivar.
   configurarEventos() {
     const alClick = evento => {
+      const alternar = evento.target.closest('button[data-accion="alternar-activo"]');
+      if (alternar) {
+        this.raiz.dispatchEvent(new CustomEvent('alternar-activo', {
+          bubbles: true,
+          detail: { id: this.vehiculo.id, activo: this.vehiculo.active !== false }
+        }));
+        return;
+      }
       const enlace = evento.target.closest('a.tarjeta-vehiculo__enlace');
       if (!enlace) return;
       this.raiz.dispatchEvent(new CustomEvent('abrir', { bubbles: true, detail: { id: this.vehiculo.id } }));

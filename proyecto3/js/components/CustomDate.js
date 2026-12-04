@@ -1,17 +1,24 @@
 // Selector de fecha personalizado (CustomDate)
 //
-// Mejora progresivamente los <input type="date"> nativos con un botón y un
-// calendario en español estilizado con los tokens del tema, manteniendo el
-// <input> original como fuente de verdad (valor ISO YYYY-MM-DD, min/max y eventos).
+// Mejora progresivamente los <input type="date"> y <input type="datetime-local">
+// nativos con un botón y un calendario en español estilizado con los tokens del
+// tema, manteniendo el <input> original como fuente de verdad (valor ISO
+// YYYY-MM-DD o YYYY-MM-DDTHH:mm, min/max y eventos). En fecha y hora el panel
+// agrega controles propios para la hora y los minutos.
 class CustomDate {
   constructor(input) {
     this.input = input;
+    this.esFechaHora = Boolean(input) && input.type === 'datetime-local';
+    this.hora = 0;
+    this.minuto = 0;
     this.raiz = null;
     this.boton = null;
     this.texto = null;
     this.panel = null;
     this.tituloMes = null;
     this.cuadricula = null;
+    this.horaValor = null;
+    this.minutoValor = null;
     this.abierto = false;
     this.mesVisible = new Date();
     this.oyenteFuera = null;
@@ -19,7 +26,7 @@ class CustomDate {
     this.observadorAttr = null;
   }
 
-  // Envuelve el <input type="date"> y monta el botón + calendario.
+  // Envuelve el <input> y monta el botón + calendario.
   crear() {
     if (!this.input || this.input.dataset.fechaPersonalizada === '1') return null;
     this.input.dataset.fechaPersonalizada = '1';
@@ -61,7 +68,7 @@ class CustomDate {
     return this.raiz;
   }
 
-  // Construye el diálogo del calendario mensual en español.
+  // Construye el diálogo del calendario mensual y, si corresponde, la hora.
   crearPanel() {
     const btnPrev = Dom.crear('button', {
       clase: 'fecha-personalizada__nav',
@@ -113,22 +120,81 @@ class CustomDate {
 
     this.cuadricula = Dom.crear('div', { clase: 'fecha-personalizada__cuadricula' });
 
-    const btnHoy = Dom.crear('button', {
-      clase: ['boton', 'boton--secundario', 'fecha-personalizada__accion'],
-      texto: 'Hoy',
-      atributos: { type: 'button' },
-      eventos: {
-        click: (e) => {
-          e.stopPropagation();
-          const hoyIso = CustomDate.aIso(new Date());
-          if (!this.estaEnRango(hoyIso)) return;
-          this.fijarValor(hoyIso);
-          this.cerrar();
-          this.boton.focus();
-        }
-      }
+    const hijos = [cabecera, semana, this.cuadricula];
+    if (this.esFechaHora) hijos.push(this.crearBloqueHora());
+    hijos.push(this.crearPie());
+
+    return Dom.crear('div', {
+      clase: 'fecha-personalizada__panel',
+      atributos: {
+        role: 'dialog',
+        'aria-label': this.esFechaHora ? 'Seleccionar fecha y hora' : 'Seleccionar fecha',
+        hidden: ''
+      },
+      hijos
+    });
+  }
+
+  // Crea el bloque de hora y minutos con flechas propias.
+  crearBloqueHora() {
+    this.horaValor = Dom.crear('span', {
+      clase: 'fecha-personalizada__hora-valor',
+      datos: { valor: 'hora' },
+      texto: '00'
+    });
+    this.minutoValor = Dom.crear('span', {
+      clase: 'fecha-personalizada__hora-valor',
+      datos: { valor: 'minuto' },
+      texto: '00'
     });
 
+    const grupo = (unidad, valor) =>
+      Dom.crear('div', {
+        clase: 'fecha-personalizada__hora-grupo',
+        hijos: [
+          Dom.crear('button', {
+            clase: 'fecha-personalizada__hora-boton',
+            atributos: {
+              type: 'button',
+              'aria-label': unidad === 'hora' ? 'Subir hora' : 'Subir minutos'
+            },
+            datos: { accion: unidad + '-arriba' },
+            hijos: [Dom.svg(['M6 15l6-6 6 6'], { tamano: 14 })],
+            eventos: { click: (e) => this.ajustarHora(unidad, e, 1) }
+          }),
+          valor,
+          Dom.crear('button', {
+            clase: 'fecha-personalizada__hora-boton',
+            atributos: {
+              type: 'button',
+              'aria-label': unidad === 'hora' ? 'Bajar hora' : 'Bajar minutos'
+            },
+            datos: { accion: unidad + '-abajo' },
+            hijos: [Dom.svg(['M6 9l6 6 6-6'], { tamano: 14 })],
+            eventos: { click: (e) => this.ajustarHora(unidad, e, -1) }
+          })
+        ]
+      });
+
+    return Dom.crear('div', {
+      clase: 'fecha-personalizada__hora',
+      hijos: [
+        Dom.crear('span', {
+          clase: 'fecha-personalizada__hora-etiqueta',
+          texto: 'Hora'
+        }),
+        grupo('hora', this.horaValor),
+        Dom.crear('span', {
+          clase: 'fecha-personalizada__hora-separador',
+          texto: ':'
+        }),
+        grupo('minuto', this.minutoValor)
+      ]
+    });
+  }
+
+  // Crea el pie con las acciones del panel.
+  crearPie() {
     const btnLimpiar = Dom.crear('button', {
       clase: ['boton', 'boton--secundario', 'fecha-personalizada__accion'],
       texto: 'Limpiar',
@@ -143,19 +209,51 @@ class CustomDate {
       }
     });
 
-    const pie = Dom.crear('div', {
-      clase: 'fecha-personalizada__pie',
-      hijos: [btnLimpiar, btnHoy]
+    const btnRapido = Dom.crear('button', {
+      clase: ['boton', 'boton--secundario', 'fecha-personalizada__accion'],
+      texto: this.esFechaHora ? 'Ahora' : 'Hoy',
+      atributos: { type: 'button' },
+      eventos: {
+        click: (e) => {
+          e.stopPropagation();
+          const ahora = new Date();
+          const hoyIso = CustomDate.aIso(ahora);
+          if (!this.estaEnRango(hoyIso)) return;
+          if (this.esFechaHora) {
+            this.hora = ahora.getHours();
+            this.minuto = ahora.getMinutes();
+            this.refrescarHora();
+            this.fijarValor(CustomDate.aFechaHora(ahora));
+          } else {
+            this.fijarValor(hoyIso);
+          }
+          this.cerrar();
+          this.boton.focus();
+        }
+      }
     });
 
+    const acciones = [btnLimpiar, btnRapido];
+    if (this.esFechaHora) {
+      acciones.push(
+        Dom.crear('button', {
+          clase: ['boton', 'fecha-personalizada__accion'],
+          texto: 'Listo',
+          atributos: { type: 'button' },
+          eventos: {
+            click: (e) => {
+              e.stopPropagation();
+              this.cerrar();
+              this.boton.focus();
+            }
+          }
+        })
+      );
+    }
+
     return Dom.crear('div', {
-      clase: 'fecha-personalizada__panel',
-      atributos: {
-        role: 'dialog',
-        'aria-label': 'Seleccionar fecha',
-        hidden: ''
-      },
-      hijos: [cabecera, semana, this.cuadricula, pie]
+      clase: 'fecha-personalizada__pie',
+      hijos: acciones
     });
   }
 
@@ -176,18 +274,28 @@ class CustomDate {
     });
   }
 
-  // Actualiza el texto mostrado en el botón según el valor y la preferencia de formato.
+  // Actualiza el texto del botón según el valor y la preferencia de formato.
   sincronizar() {
     if (!this.input || !this.boton || !this.texto) return;
     const valor = this.input.value || '';
     const esVacia = valor === '';
-    this.texto.textContent = esVacia ? 'Seleccionar fecha' : CustomDate.formatear(valor);
+    if (this.esFechaHora) {
+      const partes = CustomDate.separarFechaHora(valor);
+      this.texto.textContent = esVacia || !partes
+        ? 'Seleccionar fecha y hora'
+        : CustomDate.formatear(partes.fecha) + ' · ' + partes.hora + ':' + partes.minuto;
+    } else {
+      this.texto.textContent = esVacia ? 'Seleccionar fecha' : CustomDate.formatear(valor);
+    }
     this.boton.classList.toggle('fecha-personalizada__boton--vacio', esVacia);
     this.boton.disabled = Boolean(this.input.disabled);
-    if (!esVacia) {
-      const parsed = CustomDate.parsearIso(valor);
-      if (parsed) this.mesVisible = new Date(parsed.getFullYear(), parsed.getMonth(), 1);
-    }
+
+    const fechaBase = this.esFechaHora
+      ? (CustomDate.separarFechaHora(valor) || {}).fecha
+      : valor;
+    const parsed = CustomDate.parsearIso(fechaBase);
+    if (parsed) this.mesVisible = new Date(parsed.getFullYear(), parsed.getMonth(), 1);
+
     if (this.abierto) this.renderCalendario();
   }
 
@@ -204,7 +312,9 @@ class CustomDate {
     const desplazamiento = (primero.getDay() + 6) % 7; // Lunes = 0
     const inicio = new Date(anio, mes, 1 - desplazamiento);
     const hoyIso = CustomDate.aIso(new Date());
-    const seleccionado = this.input.value || '';
+    const seleccionado = this.esFechaHora
+      ? (CustomDate.separarFechaHora(this.input.value) || {}).fecha || ''
+      : this.input.value || '';
 
     for (let i = 0; i < 42; i++) {
       const fecha = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i);
@@ -232,9 +342,11 @@ class CustomDate {
           click: (e) => {
             e.stopPropagation();
             if (deshabilitado) return;
-            this.fijarValor(iso);
-            this.cerrar();
-            this.boton.focus();
+            this.fijarFecha(iso);
+            if (!this.esFechaHora) {
+              this.cerrar();
+              this.boton.focus();
+            }
           }
         }
       });
@@ -243,22 +355,56 @@ class CustomDate {
     }
   }
 
+  // Compara una fecha ISO con los límites del input (admite fecha y hora).
   estaEnRango(iso) {
-    const min = this.input.getAttribute('min');
-    const max = this.input.getAttribute('max');
+    const recortar = (valor) => String(valor || '').slice(0, 10);
+    const min = recortar(this.input.getAttribute('min'));
+    const max = recortar(this.input.getAttribute('max'));
     if (min && iso < min) return false;
     if (max && iso > max) return false;
     return true;
   }
 
+  // Fija la fecha; en fecha y hora conserva la hora elegida en el panel.
+  fijarFecha(iso) {
+    if (!this.esFechaHora) {
+      this.fijarValor(iso);
+      return;
+    }
+    this.fijarValor(iso + 'T' + this.horaPanel());
+  }
+
   // Actualiza el <input> nativo y dispara input + change.
-  fijarValor(iso) {
+  fijarValor(nuevo) {
     const anterior = this.input.value;
-    this.input.value = iso;
-    if (anterior !== iso) {
+    this.input.value = nuevo;
+    if (anterior !== nuevo) {
       this.input.dispatchEvent(new Event('input', { bubbles: true }));
       this.input.dispatchEvent(new Event('change', { bubbles: true }));
     }
+  }
+
+  // Devuelve la hora del panel como HH:mm.
+  horaPanel() {
+    return String(this.hora).padStart(2, '0') + ':' + String(this.minuto).padStart(2, '0');
+  }
+
+  // Pinta la hora y los minutos del panel.
+  refrescarHora() {
+    if (this.horaValor) this.horaValor.textContent = String(this.hora).padStart(2, '0');
+    if (this.minutoValor) this.minutoValor.textContent = String(this.minuto).padStart(2, '0');
+  }
+
+  // Sube o baja la hora o los minutos con vuelta circular.
+  ajustarHora(unidad, evento, delta) {
+    evento.stopPropagation();
+    if (unidad === 'hora') this.hora = (this.hora + delta + 24) % 24;
+    else this.minuto = (this.minuto + delta + 60) % 60;
+    this.refrescarHora();
+
+    const partes = CustomDate.separarFechaHora(this.input.value);
+    if (partes) this.fijarValor(partes.fecha + 'T' + this.horaPanel());
+    else this.sincronizar();
   }
 
   abrir() {
@@ -266,7 +412,19 @@ class CustomDate {
     CustomDate.cerrarOtros(this);
     if (typeof CustomSelect === 'function') CustomSelect.cerrarOtros(null);
     if (typeof CustomAutocomplete === 'function') CustomAutocomplete.cerrarOtros(null);
-    const parsed = CustomDate.parsearIso(this.input.value);
+
+    if (this.esFechaHora) {
+      const partes = CustomDate.separarFechaHora(this.input.value);
+      const ahora = new Date();
+      this.hora = partes ? Number(partes.hora) : ahora.getHours();
+      this.minuto = partes ? Number(partes.minuto) : ahora.getMinutes();
+      this.refrescarHora();
+    }
+
+    const fechaBase = this.esFechaHora
+      ? (CustomDate.separarFechaHora(this.input.value) || {}).fecha
+      : this.input.value;
+    const parsed = CustomDate.parsearIso(fechaBase);
     const base = parsed || new Date();
     this.mesVisible = new Date(base.getFullYear(), base.getMonth(), 1);
     this.renderCalendario();
@@ -346,6 +504,23 @@ class CustomDate {
     return a + '-' + m + '-' + d;
   }
 
+  // Devuelve fecha y hora ISO local de un Date (YYYY-MM-DDTHH:mm).
+  static aFechaHora(fecha) {
+    return (
+      CustomDate.aIso(fecha) +
+      'T' +
+      String(fecha.getHours()).padStart(2, '0') +
+      ':' +
+      String(fecha.getMinutes()).padStart(2, '0')
+    );
+  }
+
+  // Separa un valor YYYY-MM-DDTHH:mm en sus partes, o null si no coincide.
+  static separarFechaHora(valor) {
+    const partes = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(String(valor || ''));
+    return partes ? { fecha: partes[1], hora: partes[2], minuto: partes[3] } : null;
+  }
+
   static formatear(iso) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
     const [a, m, d] = iso.split('-');
@@ -362,7 +537,9 @@ class CustomDate {
   static mejorarTodos(raiz = document) {
     if (!raiz || typeof raiz.querySelectorAll !== 'function') return;
     raiz
-      .querySelectorAll('input[type="date"]:not([data-fecha-personalizada="1"])')
+      .querySelectorAll(
+        'input[type="date"]:not([data-fecha-personalizada="1"]), input[type="datetime-local"]:not([data-fecha-personalizada="1"])'
+      )
       .forEach((inp) => {
         const instancia = new CustomDate(inp);
         instancia.crear();
@@ -383,9 +560,12 @@ class CustomDate {
       for (const mut of mutaciones) {
         for (const nodo of mut.addedNodes) {
           if (nodo.nodeType !== 1) continue;
-          if (nodo.tagName === 'INPUT' && nodo.type === 'date') {
+          if (nodo.tagName === 'INPUT' && (nodo.type === 'date' || nodo.type === 'datetime-local')) {
             CustomDate.mejorarTodos(nodo.parentNode || document.body);
-          } else if (nodo.querySelector && nodo.querySelector('input[type="date"]')) {
+          } else if (
+            nodo.querySelector &&
+            nodo.querySelector('input[type="date"], input[type="datetime-local"]')
+          ) {
             CustomDate.mejorarTodos(nodo);
           }
         }

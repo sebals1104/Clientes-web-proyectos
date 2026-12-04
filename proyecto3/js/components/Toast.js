@@ -1,6 +1,6 @@
 // Aviso transitorio (Toast) (#61)
 //
-// Contenedor de avisos breves que se apilan en la esquina inferior derecha y
+// Contenedor de avisos breves que se apilan en la esquina inferior izquierda y
 // desaparecen solos al cabo de unos segundos. Se crea una vez y se usa con
 // `mostrar(mensaje, tipo)`; los tipos son 'exito', 'error', 'aviso' e 'info'.
 // Los textos se insertan con textContent (nunca innerHTML).

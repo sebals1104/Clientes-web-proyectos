@@ -1,6 +1,6 @@
 {
-  "name": "Bitácora — Control de mantenimiento de vehículos",
-  "short_name": "Bitácora",
+  "name": "En Marcha — Control de mantenimiento de vehículos",
+  "short_name": "En Marcha",
   "description": "Controla el mantenimiento, los repuestos, el combustible y los gastos de tus vehículos.",
   "lang": "es",
   "start_url": "./index.html",

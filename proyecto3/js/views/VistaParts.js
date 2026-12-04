@@ -1,28 +1,22 @@
-// Vista de listado de repuestos (#66)
+// Vista de inventario de repuestos (#66)
 //
-// Lista los repuestos con filtros por vehículo, categoría, fecha, proveedor y
-// estado (asociado/pendiente). Muestra los repuestos pendientes en un bloque
-// separado con su monto total, y permite registrar nuevos repuestos (sin
-// servicio desde aquí, o con servicio mediante el helper de modal), asociar,
-// desasociar, editar, ver detalle y eliminar con confirmación.
+// Lista los repuestos del inventario con filtros por texto, categoría,
+// proveedor y estado de stock. Muestra stock, valor y bajo stock, y permite
+// registrar, editar, ver el detalle y eliminar repuestos. Un repuesto es
+// global: no se asocia a vehículos ni a servicios desde aquí.
 class VistaParts {
   constructor(contenedor, props = {}) {
     this.contenedor = contenedor;
     this.props = props; // { toast }
     this.estado = {
       texto: '',
-      desde: '',
-      hasta: '',
-      vehicleId: '',
       category: '',
       supplier: '',
-      status: ''
+      stockEstado: ''
     };
     this.raiz = null;
     this.elementos = {};
     this.filtroBar = null;
-    this.vehiculos = [];
-    this.servicios = [];
     this.repuestos = [];
     this.oyentes = [];
     this.modales = [];
@@ -31,31 +25,83 @@ class VistaParts {
     this.destruido = false;
   }
 
-  // Abre el modal de creación de repuesto (útil también desde un servicio).
-  static abrirModalNuevo(opciones = {}) {
-    const contenedor = document.createElement('div');
-    let formVista = null;
-    const modal = new Modal(document.body, {
-      titulo: opciones.serviceId ? 'Agregar repuesto al servicio' : 'Nuevo repuesto',
-      contenido: contenedor,
-      alCerrar: () => {
-        if (formVista) formVista.destruir();
-      }
-    });
+  // Abre el modal para reponer stock de un repuesto.
+  // `opciones.alTerminar(repuesto)` se llama tras guardar; los errores se
+  // muestran dentro del modal.
+  static abrirModalReponer(repuesto, opciones = {}) {
+    const contenido = document.createElement('div');
+    contenido.className = 'modal-asociar';
+
+    const info = document.createElement('p');
+    info.className = 'registro-item__meta';
+    info.textContent = 'Stock actual: ' + (Number(repuesto.stock) || 0) + ' · Costo unitario: ' + Dinero.formatear(repuesto.unitCost);
+    contenido.appendChild(info);
+
+    const campoCantidad = document.createElement('div');
+    campoCantidad.className = 'formulario__campo';
+    const labelCantidad = document.createElement('label');
+    labelCantidad.textContent = 'Unidades a reponer';
+    const cantidad = document.createElement('input');
+    cantidad.type = 'number';
+    cantidad.className = 'formulario__control';
+    cantidad.min = '1';
+    cantidad.step = '1';
+    cantidad.value = '1';
+    labelCantidad.appendChild(cantidad);
+    campoCantidad.appendChild(labelCantidad);
+
+    const campoCosto = document.createElement('div');
+    campoCosto.className = 'formulario__campo';
+    const labelCosto = document.createElement('label');
+    labelCosto.textContent = 'Nuevo costo unitario (opcional)';
+    const costo = document.createElement('input');
+    costo.type = 'number';
+    costo.className = 'formulario__control';
+    costo.min = '0';
+    costo.step = '0.01';
+    costo.value = String(Number(repuesto.unitCost) || 0);
+    labelCosto.appendChild(costo);
+    campoCosto.appendChild(labelCosto);
+
+    const error = document.createElement('p');
+    error.className = 'formulario__error';
+    error.hidden = true;
+
+    const acciones = document.createElement('div');
+    acciones.className = 'modal__acciones';
+    const confirmar = document.createElement('button');
+    confirmar.type = 'button';
+    confirmar.className = 'boton boton--primario';
+    confirmar.textContent = 'Reponer stock';
+    acciones.appendChild(confirmar);
+
+    contenido.append(campoCantidad, campoCosto, error, acciones);
+
+    const modal = new Modal(document.body, { titulo: 'Reponer «' + repuesto.name + '»', contenido });
     modal.crear();
 
-    formVista = new VistaPartForm(contenedor, {
-      serviceId: opciones.serviceId,
-      vehicleId: opciones.vehicleId,
-      modal: true,
-      toast: opciones.toast,
-      alGuardar: repuesto => {
+    const guardar = async () => {
+      const unidades = Math.floor(Number(cantidad.value) || 0);
+      const nuevoCosto = costo.value.trim() === '' ? null : Number(costo.value);
+      error.hidden = true;
+      if (unidades < 1) { error.textContent = 'La cantidad debe ser al menos 1.'; error.hidden = false; return; }
+      if (nuevoCosto != null && (!Number.isFinite(nuevoCosto) || nuevoCosto < 0)) {
+        error.textContent = 'El costo unitario no puede ser negativo.'; error.hidden = false; return;
+      }
+      confirmar.disabled = true;
+      try {
+        const actualizado = await Repuestos.reponer(repuesto.id, { quantity: unidades, unitCost: nuevoCosto });
         modal.cerrar();
-        if (typeof opciones.alGuardar === 'function') opciones.alGuardar(repuesto);
-      },
-      alCancelar: () => modal.cerrar()
-    });
-    formVista.crear();
+        if (typeof opciones.alTerminar === 'function') opciones.alTerminar(actualizado);
+      } catch (e) {
+        error.textContent = e && e.message ? e.message : 'No se pudo reponer el stock.';
+        error.hidden = false;
+      } finally {
+        confirmar.disabled = false;
+      }
+    };
+
+    confirmar.addEventListener('click', guardar);
     modal.abrir(opciones.disparador);
     return modal;
   }
@@ -71,7 +117,7 @@ class VistaParts {
 
     const titulo = document.createElement('h2');
     titulo.id = 'repuestos-titulo';
-    titulo.textContent = 'Repuestos';
+    titulo.textContent = 'Inventario de repuestos';
 
     const nuevo = document.createElement('button');
     nuevo.type = 'button';
@@ -101,7 +147,7 @@ class VistaParts {
     return raiz;
   }
 
-  // Carga vehículos, servicios y repuestos desde IndexedDB.
+  // Carga los repuestos del inventario desde IndexedDB.
   async cargar() {
     const token = ++this.token;
     Dom.limpiar(this.elementos.contenido);
@@ -111,17 +157,10 @@ class VistaParts {
     if (carga) carga.crear();
 
     try {
-      const [vehiculos, servicios, repuestos] = await Promise.all([
-        Vehiculos.listar(),
-        DB.todos('services'),
-        Repuestos.listar()
-      ]);
+      const repuestos = await Repuestos.listar();
       if (this.destruido || token !== this.token) return;
 
-      this.vehiculos = vehiculos;
-      this.servicios = servicios.sort((a, b) => (a.date < b.date ? 1 : -1));
       this.repuestos = repuestos;
-
       this.construirFiltros();
       this.render();
     } catch (error) {
@@ -155,13 +194,6 @@ class VistaParts {
       textoPlaceholder: 'Nombre, marca, N° parte, proveedor…',
       filtros: [
         {
-          nombre: 'vehicleId',
-          etiqueta: 'Vehículo',
-          todosTexto: 'Todos',
-          valor: this.estado.vehicleId,
-          opciones: this.vehiculos.map(v => ({ valor: String(v.id), etiqueta: v.alias }))
-        },
-        {
           nombre: 'category',
           etiqueta: 'Categoría',
           todosTexto: 'Todas',
@@ -176,13 +208,14 @@ class VistaParts {
           opciones: proveedores.map(p => ({ valor: p, etiqueta: p }))
         },
         {
-          nombre: 'status',
-          etiqueta: 'Estado',
+          nombre: 'stockEstado',
+          etiqueta: 'Stock',
           todosTexto: 'Todos',
-          valor: this.estado.status,
+          valor: this.estado.stockEstado,
           opciones: [
-            { valor: 'pending', etiqueta: 'Pendiente' },
-            { valor: 'associated', etiqueta: 'Asociado' }
+            { valor: 'con', etiqueta: 'Con stock' },
+            { valor: 'bajo', etiqueta: 'Bajo stock' },
+            { valor: 'sin', etiqueta: 'Sin stock' }
           ]
         }
       ]
@@ -191,55 +224,35 @@ class VistaParts {
     if (this.estado.texto && this.filtroBar.elementos.texto) {
       this.filtroBar.elementos.texto.value = this.estado.texto;
     }
-    if (this.estado.desde && this.filtroBar.elementos.desde) {
-      this.filtroBar.elementos.desde.value = this.estado.desde;
-    }
-    if (this.estado.hasta && this.filtroBar.elementos.hasta) {
-      this.filtroBar.elementos.hasta.value = this.estado.hasta;
-    }
 
     this.escuchar(barra, 'cambio', evento => {
       const d = evento.detail || {};
       const sel = d.selects || {};
       this.estado.texto = d.texto || '';
-      this.estado.desde = d.desde || '';
-      this.estado.hasta = d.hasta || '';
-      this.estado.vehicleId = sel.vehicleId || '';
       this.estado.category = sel.category || '';
       this.estado.supplier = sel.supplier || '';
-      this.estado.status = sel.status || '';
+      this.estado.stockEstado = sel.stockEstado || '';
       this.render();
     });
   }
 
   // Filtra los repuestos según el estado actual.
   filtrados() {
-    const desde = this.estado.desde ? this.estado.desde + 'T00:00:00' : '';
-    const hasta = this.estado.hasta ? this.estado.hasta + 'T23:59:59' : '';
-    const q = this.estado.texto.trim().toLowerCase();
-
-    return this.repuestos.filter(r => {
-      if (this.estado.vehicleId && Number(r.vehicleId) !== Number(this.estado.vehicleId)) return false;
-      if (this.estado.category && r.category !== this.estado.category) return false;
-      if (this.estado.supplier && r.supplier !== this.estado.supplier) return false;
-      if (this.estado.status && r.status !== this.estado.status) return false;
-      if (desde && r.date && r.date < desde) return false;
-      if (hasta && r.date && r.date > hasta) return false;
-      if (q) {
-        const texto = [r.name, r.brand, r.partNumber, r.supplier, r.notes].join(' ').toLowerCase();
-        if (!texto.includes(q)) return false;
-      }
-      return true;
-    });
+    return this.repuestos.filter(r => Repuestos.coincide(r, this.estado));
   }
 
-  // Pinta los indicadores y las listas de pendientes y asociados.
+  // Indica si un repuesto está bajo su stock mínimo.
+  static esBajoStock(repuesto) {
+    const stock = Number(repuesto.stock) || 0;
+    const minimo = Number(repuesto.minStock) || 0;
+    return stock > 0 && minimo > 0 && stock <= minimo;
+  }
+
+  // Pinta los indicadores y la lista de repuestos.
   render() {
     const lista = this.filtrados();
-    const pendientes = lista.filter(r => r.status === 'pending');
-    const asociados = lista.filter(r => r.status === 'associated');
 
-    this.pintarResumen(lista, pendientes, asociados);
+    this.pintarResumen(lista);
 
     const cont = this.elementos.contenido;
     Dom.limpiar(cont);
@@ -247,8 +260,8 @@ class VistaParts {
     if (this.repuestos.length === 0) {
       if (typeof EmptyState === 'function') {
         const vacio = new EmptyState(cont, {
-          titulo: 'Sin repuestos registrados',
-          mensaje: 'Registra repuestos sueltos o directamente desde un servicio.',
+          titulo: 'Inventario vacío',
+          mensaje: 'Registra tu primer repuesto para controlar su stock y costo.',
           accionTexto: 'Registrar repuesto'
         });
         const nodo = vacio.crear();
@@ -268,43 +281,41 @@ class VistaParts {
       return;
     }
 
-    // Bloque de pendientes aparte con su monto total
-    if (pendientes.length > 0 && this.estado.status !== 'associated') {
-      const totalPendientes = Dinero.sumar(pendientes.map(p => p.totalCost));
-      cont.appendChild(this.crearSeccionLista(
-        'Pendientes de asociar (' + pendientes.length + ')',
-        'Total pendiente: ' + Dinero.formatear(totalPendientes),
-        pendientes,
-        'repuestos-seccion--pendientes'
-      ));
-    }
+    const seccion = document.createElement('section');
+    seccion.className = 'repuestos-seccion';
 
-    // Bloque de asociados
-    if (asociados.length > 0 && this.estado.status !== 'pending') {
-      const totalAsociados = Dinero.sumar(asociados.map(p => p.totalCost));
-      cont.appendChild(this.crearSeccionLista(
-        'Asociados a servicios (' + asociados.length + ')',
-        'Total asociado: ' + Dinero.formatear(totalAsociados),
-        asociados,
-        'repuestos-seccion--asociados'
-      ));
-    }
+    const cabecera = document.createElement('div');
+    cabecera.className = 'repuestos-seccion__cabecera';
+    const titulo = document.createElement('h3');
+    titulo.className = 'repuestos-seccion__titulo';
+    titulo.textContent = 'Repuestos (' + lista.length + ')';
+    const total = document.createElement('strong');
+    total.className = 'repuestos-seccion__total';
+    total.textContent = 'Valor: ' + Dinero.formatear(Dinero.sumar(lista.map(r => Repuestos.valorDe(r))));
+    cabecera.append(titulo, total);
+    seccion.appendChild(cabecera);
+
+    const ul = document.createElement('ul');
+    ul.className = 'lista-registros';
+    lista.forEach(item => ul.appendChild(this.crearFilaRepuesto(item)));
+    seccion.appendChild(ul);
+    cont.appendChild(seccion);
   }
 
   // Pinta las tarjetas resumen superiores.
-  pintarResumen(lista, pendientes, asociados) {
+  pintarResumen(lista) {
     const cont = this.elementos.resumen;
     Dom.limpiar(cont);
 
-    const totalPend = Dinero.sumar(pendientes.map(p => p.totalCost));
-    const totalAsoc = Dinero.sumar(asociados.map(p => p.totalCost));
-    const totalGen = Dinero.sumar(lista.map(p => p.totalCost));
+    const sinStock = lista.filter(r => (Number(r.stock) || 0) <= 0).length;
+    const bajoStock = lista.filter(r => VistaParts.esBajoStock(r)).length;
+    const valor = Dinero.sumar(lista.map(r => Repuestos.valorDe(r)));
 
     cont.append(
       this.crearIndicador('Repuestos mostrados', String(lista.length)),
-      this.crearIndicador('Monto pendientes (' + pendientes.length + ')', Dinero.formatear(totalPend), 'informativo'),
-      this.crearIndicador('Monto asociados (' + asociados.length + ')', Dinero.formatear(totalAsoc)),
-      this.crearIndicador('Monto total', Dinero.formatear(totalGen), 'destacado')
+      this.crearIndicador('Sin stock (' + sinStock + ')', String(sinStock), sinStock > 0 ? 'informativo' : ''),
+      this.crearIndicador('Bajo stock (' + bajoStock + ')', String(bajoStock), bajoStock > 0 ? 'informativo' : ''),
+      this.crearIndicador('Valor del inventario', Dinero.formatear(valor), 'destacado')
     );
   }
 
@@ -322,38 +333,12 @@ class VistaParts {
     return tarjeta;
   }
 
-  // Crea una sección con cabecera, subtotal y lista de repuestos.
-  crearSeccionLista(tituloTexto, subtotalTexto, items, claseExtra) {
-    const seccion = document.createElement('section');
-    seccion.className = 'repuestos-seccion' + (claseExtra ? ' ' + claseExtra : '');
-
-    const cabecera = document.createElement('div');
-    cabecera.className = 'repuestos-seccion__cabecera';
-
-    const titulo = document.createElement('h3');
-    titulo.className = 'repuestos-seccion__titulo';
-    titulo.textContent = tituloTexto;
-
-    const subtotal = document.createElement('strong');
-    subtotal.className = 'repuestos-seccion__total';
-    subtotal.textContent = subtotalTexto;
-
-    cabecera.append(titulo, subtotal);
-    seccion.appendChild(cabecera);
-
-    const ul = document.createElement('ul');
-    ul.className = 'lista-registros';
-
-    const mapaVeh = new Map(this.vehiculos.map(v => [Number(v.id), v.alias]));
-    items.forEach(item => ul.appendChild(this.crearFilaRepuesto(item, mapaVeh)));
-    seccion.appendChild(ul);
-    return seccion;
-  }
-
-  // Crea una fila de repuesto con sus metadatos y acciones.
-  crearFilaRepuesto(r, mapaVeh) {
+  // Crea una fila de repuesto con stock, valor y acciones.
+  crearFilaRepuesto(r) {
+    const stock = Number(r.stock) || 0;
+    const bajo = VistaParts.esBajoStock(r);
     const li = document.createElement('li');
-    li.className = 'registro-item' + (r.status === 'pending' ? ' registro-item--pendiente' : '');
+    li.className = 'registro-item' + (stock <= 0 ? ' registro-item--pendiente' : '');
 
     const info = document.createElement('div');
     info.className = 'registro-item__cuerpo';
@@ -367,44 +352,52 @@ class VistaParts {
     enlace.textContent = r.name;
 
     const insignia = document.createElement('span');
-    insignia.className = 'estado-insignia ' + (r.status === 'associated' ? 'estado-insignia--exito' : 'estado-insignia--aviso');
-    insignia.textContent = r.status === 'associated' ? 'Asociado' : 'Pendiente';
+    let clase = 'estado-insignia--exito';
+    let texto = stock + ' en stock';
+    if (stock <= 0) { clase = 'estado-insignia--peligro'; texto = 'Sin stock'; }
+    else if (bajo) { clase = 'estado-insignia--aviso'; texto = stock + ' en stock · bajo'; }
+    insignia.className = 'estado-insignia ' + clase;
+    insignia.textContent = texto;
 
     tituloFila.append(enlace, insignia);
 
     const meta = document.createElement('p');
     meta.className = 'registro-item__meta';
-    const partes = [Dinero.formatearFecha(r.date)];
-    if (r.vehicleId && mapaVeh.has(Number(r.vehicleId))) partes.push(mapaVeh.get(Number(r.vehicleId)));
+    const partes = [];
     if (r.category) partes.push(Enums.etiquetaDe(Enums.categoriasRepuesto, r.category));
+    if (r.brand) partes.push(r.brand);
+    if (r.partNumber) partes.push('N° ' + r.partNumber);
     if (r.supplier) partes.push(r.supplier);
-    if (r.status === 'associated' && r.serviceDescription) {
-      partes.push('Servicio: ' + r.serviceDescription);
-    }
-    meta.textContent = partes.join(' · ');
+    meta.textContent = partes.join(' · ') || 'Sin datos adicionales';
 
     info.append(tituloFila, meta);
 
     const importe = document.createElement('div');
     importe.className = 'registro-item__importe';
-    const total = document.createElement('strong');
-    total.className = 'registro-item__costo';
-    total.textContent = Dinero.formatear(r.totalCost);
+    const valor = document.createElement('strong');
+    valor.className = 'registro-item__costo';
+    valor.textContent = Dinero.formatear(Repuestos.valorDe(r));
     const detalleCant = document.createElement('span');
     detalleCant.className = 'registro-item__sub';
-    detalleCant.textContent = r.quantity + ' × ' + Dinero.formatear(r.unitCost);
-    importe.append(total, detalleCant);
+    detalleCant.textContent = stock + ' × ' + Dinero.formatear(r.unitCost);
+    importe.append(valor, detalleCant);
 
     const acciones = document.createElement('div');
     acciones.className = 'registro-item__acciones';
 
-    const btnAsoc = document.createElement('button');
-    btnAsoc.type = 'button';
-    btnAsoc.className = 'boton boton--pequeno boton--secundario';
-    btnAsoc.textContent = r.status === 'associated' ? 'Desasociar' : 'Asociar';
-    this.escuchar(btnAsoc, 'click', () => {
-      if (r.status === 'associated') this.desasociar(r);
-      else this.abrirModalAsociar(r, btnAsoc);
+    const btnReponer = document.createElement('button');
+    btnReponer.type = 'button';
+    btnReponer.className = 'boton boton--pequeno boton--primario';
+    btnReponer.textContent = 'Reponer stock';
+    this.escuchar(btnReponer, 'click', () => {
+      const modal = VistaParts.abrirModalReponer(r, {
+        disparador: btnReponer,
+        alTerminar: (actualizado) => {
+          this.notificar('Stock actualizado: ' + actualizado.stock + ' unidades.', 'exito');
+          this.cargar();
+        }
+      });
+      this.modales.push(modal);
     });
 
     const btnEditar = document.createElement('button');
@@ -419,7 +412,7 @@ class VistaParts {
     btnEliminar.textContent = 'Eliminar';
     this.escuchar(btnEliminar, 'click', () => this.confirmarEliminar(r, btnEliminar));
 
-    acciones.append(btnAsoc, btnEditar, btnEliminar);
+    acciones.append(btnReponer, btnEditar, btnEliminar);
     li.append(info, importe, acciones);
     return li;
   }
@@ -452,84 +445,12 @@ class VistaParts {
     modal.abrir(disparador);
   }
 
-  // Abre modal para asociar un repuesto pendiente a un servicio compatible.
-  abrirModalAsociar(repuesto, disparador) {
-    const compatibles = this.servicios.filter(s =>
-      !repuesto.vehicleId || Number(s.vehicleId) === Number(repuesto.vehicleId)
-    );
-    const contenido = document.createElement('div');
-    contenido.className = 'modal-asociar';
-
-    if (compatibles.length === 0) {
-      const p = document.createElement('p');
-      p.textContent = 'No hay servicios compatibles para asociar este repuesto.';
-      contenido.appendChild(p);
-      const modal = new Modal(document.body, { titulo: 'Asociar repuesto', contenido });
-      modal.crear();
-      this.modales.push(modal);
-      modal.abrir(disparador);
-      return;
-    }
-
-    const select = document.createElement('select');
-    select.className = 'formulario__control';
-    select.setAttribute('aria-label', 'Seleccionar servicio');
-    const mapaVeh = new Map(this.vehiculos.map(v => [Number(v.id), v.alias]));
-    compatibles.forEach(s => {
-      const op = document.createElement('option');
-      op.value = String(s.id);
-      const alias = mapaVeh.get(Number(s.vehicleId)) || 'Vehículo';
-      const desc = s.description || Enums.etiquetaDe(Enums.categoriasServicio, s.category) || 'Servicio';
-      op.textContent = Dinero.formatearFecha(s.date) + ' · ' + alias + ' — ' + desc;
-      select.appendChild(op);
-    });
-
-    const acciones = document.createElement('div');
-    acciones.className = 'modal__acciones';
-    const confirmar = document.createElement('button');
-    confirmar.type = 'button';
-    confirmar.className = 'boton boton--primario';
-    confirmar.textContent = 'Asociar';
-    acciones.appendChild(confirmar);
-    contenido.append(select, acciones);
-
-    const modal = new Modal(document.body, { titulo: 'Asociar «' + repuesto.name + '»', contenido });
-    modal.crear();
-    this.modales.push(modal);
-    this.escuchar(confirmar, 'click', async () => {
-      try {
-        await Repuestos.asociarAServicio(repuesto.id, Number(select.value));
-        modal.cerrar();
-        this.notificar('Repuesto asociado al servicio.', 'exito');
-        this.cargar();
-      } catch (error) {
-        this.notificar(error && error.message ? error.message : 'No pudimos asociar el repuesto.', 'error');
-      }
-    });
-    modal.abrir(disparador);
-  }
-
-  // Desasocia un repuesto de su servicio actual.
-  async desasociar(repuesto) {
-    try {
-      await Repuestos.desasociarDeServicio(repuesto.serviceId, repuesto.id);
-      this.notificar('Repuesto desasociado.', 'exito');
-      this.cargar();
-    } catch (error) {
-      this.notificar(error && error.message ? error.message : 'No pudimos desasociar el repuesto.', 'error');
-    }
-  }
-
   // Pide confirmación antes de eliminar un repuesto.
   confirmarEliminar(repuesto, disparador) {
-    const detalle = repuesto.status === 'associated'
-      ? 'Este repuesto está asociado a un servicio. Al eliminarlo se retirará del servicio y se recalculará su total.'
-      : 'Esta acción eliminará el repuesto de forma permanente.';
-
     const dialogo = new ConfirmDialog(document.body, {
       titulo: 'Eliminar repuesto',
-      mensaje: '¿Seguro que deseas eliminar «' + repuesto.name + '»?',
-      detalle,
+      mensaje: '¿Seguro que deseas eliminar «' + repuesto.name + '» del inventario?',
+      detalle: 'Los servicios que ya lo usaron conservan su costo registrado.',
       confirmarTexto: 'Eliminar',
       alConfirmar: async () => {
         try {

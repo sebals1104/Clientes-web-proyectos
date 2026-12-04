@@ -1,8 +1,8 @@
-# Bitácora
+# En Marcha
 
-**Bitácora** es una aplicación web SPA, en español, para controlar mantenimiento, reparaciones, repuestos, combustible y costos de uno o varios vehículos. Funciona sin backend: los datos permanecen en el navegador.
+**En Marcha** es una aplicación web SPA, en español, para controlar mantenimiento, reparaciones, repuestos, combustible y costos de uno o varios vehículos. Funciona sin backend: los datos permanecen en el navegador.
 
-- **Aplicación:** `Bitácora`
+- **Aplicación:** `En Marcha`
 - **Proyecto:** `REQ-2026C-VEH-01` v1.3
 - **Tecnología:** JavaScript vanilla, sin frameworks, sin módulos ES y sin Web Components.
 - **Estilos:** CSS propio con tokens, tema claro/oscuro, diseño responsive.
@@ -13,14 +13,16 @@
 
 ## Estado actual e integración
 
-La integración principal está completada en `main`. `index.html` carga shell **Bitácora**, estilos, catálogo, dominio, IndexedDB, stores, respaldo, `Router`, `Dom`, componentes, PWA, Chart.js/QRCode locales, las **12 vistas** y `js/app.js`. `app.js` aplica tema, construye la barra de navegación, inicializa `Toast`, registra las 12 rutas con fábricas y monta/destruye vistas mediante `Router`. **BarraNavegacion** está implementada como `<nav id="barra-navegacion">` + `construirNavegacion` + `actualizarNavegacionActiva` en `app.js`; no es un componente con archivo propio.
+La integración está completada y publicada como **En Marcha** en **https://frolicking-capybara-9a6347.netlify.app/**. `index.html` carga shell, estilos, catálogo, dominio, IndexedDB, stores, respaldo, `Router`, `Dom`, componentes, PWA, Chart.js/QRCode locales, las **12 vistas** y `js/app.js`. `app.js` aplica tema, construye la barra de navegación, inicializa `Toast`, registra las 12 rutas con fábricas y monta/destruye vistas mediante `Router`.
 
-Sebastián completó sus issues, incluido **#72 PWA**, y `app.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `_headers`, componentes e iconos están en `main`. **#71 está `closed` como `not_planned`**; la documentación/capturas están incluidas, pero el redeploy y validación siguen pendientes. Tu issue abierta es **#73**. Pendiente de mi issue:
+Sebastián completó sus issues, incluido **#72 PWA**. **#71 está `closed` como `not_planned`**. Estado actual:
 
-- hay URL pública Netlify [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/), pero el snapshot accesible no coincide todavía con `main` (`En Marcha` vs `Bitácora`);
+- la URL Netlify sirve el snapshot de `main` (`En Marcha`, `en-marcha-app-shell-v8`);
 - `docs/screenshots/` contiene capturas de las 12 vistas (`1440 × 900`, PNG);
-- falta redeploy del snapshot actual y validación final; #71 está `closed` como `not_planned`, no `completed`;
-- faltan evidencia de los 16 escenarios y validación general para cerrar #73.
+- los repuestos son un **inventario global con stock** y cada servicio registra los repuestos usados;
+- en la **primera visita**, si la base está vacía, se cargan datos de ejemplo ficticios (vehículo, servicio, repuesto y carga). Se pueden borrar desde Ajustes y no se reponen solos;
+- la evidencia de los 16 escenarios de **#73** está publicada en la issue (16/16).
+
 
 ## Requisitos
 
@@ -64,9 +66,7 @@ Publica el contenido de `proyecto3/` en un host estático (GitHub Pages, Netlify
 - Usa HTTPS en producción para favorecer IndexedDB, LocalStorage, persistencia y PWA; service worker solo en HTTPS o `localhost`.
 - Conserva `_headers`, `manifest.webmanifest`, `sw.js`, `vendor/qrcode.js`, iconos PWA y `docs/screenshots`. Si el host no soporta `_headers`, configura equivalentes MIME `application/manifest+json` y `Cache-Control` sin caché para `sw.js`, `index.html` y manifest.
 - No hay API backend, variables secretas ni claves que publicar. Los datos viven en el navegador de cada usuario.
-- **Despliegue Netlify (PWA):** [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/). URL proporcionada por el usuario y accesible; sirve `manifest.webmanifest`, `sw.js`, app shell y PWA. `_headers` es soportado por Netlify.
-  - **Snapshot pendiente:** el despliegue accesible todavía muestra `En Marcha` y `en-marcha-app-shell-v3`, mientras `main` actual usa `Bitácora` y `bitacora-app-shell-v4`. Hay que redesplegar `main` y volver a verificar; #71 está `closed` como `not_planned`, no `completed`.
-  - La URL no acredita por sí sola la validación #73; #71 incluye README, capturas, despliegue y validación final.
+- **Despliegue actual:** `netlify deploy --prod --dir=.` desde `proyecto3/` publica en [https://frolicking-capybara-9a6347.netlify.app/](https://frolicking-capybara-9a6347.netlify.app/) (proyecto Netlify `frolicking-capybara-9a6347`), con PWA, `_headers` y el app shell actualizado.
 
 ## Rutas SPA
 
@@ -300,7 +300,10 @@ Capturas locales de `main`, sin datos reales, **1440 × 900 PNG**. Las rutas sin
 - Vehículo: alias 1–40, año 1950..año actual + 1 si se informa, placa opcional ≤12 alfanumérica única entre activos, `active`; otros datos siguen `Vehiculos.validar`.
 - Archivar no borra historial; eliminar vehículo borra en cascada `services`, `parts`, `fuelLogs` y vehículo en una transacción.
 - Servicio `maintenance` / `repair`; al menos una tarea con nombre o descripción; tareas con costo no negativo; `laborCost` no negativo; no duplicar mano de obra en tarea y campo; estado `pending` / `completed`.
-- Repuesto asociado a un servicio más a lo sumo una vez; mismo vehículo; desasociar lo deja pendiente y recalcula servicio; eliminar repuesto retira referencia; eliminar servicio no borra repuesto.
+- Repuesto = ítem de inventario global (`stock`, `minStock`, `unitCost`); no pertenece a un vehículo ni a un servicio.
+- Servicio: `partsUsed` guarda un snapshot por repuesto (`partId`, `name`, `quantity`, `unitCost`, `totalCost`) con el costo del momento de uso; el total del servicio no cambia si luego cambia el inventario.
+- Al guardar un servicio se descuenta stock; al quitar un repuesto, bajar la cantidad o eliminar el servicio se repone. Nunca queda stock negativo. «Reponer stock» suma unidades con costo unitario opcional.
+- Eliminar un repuesto no altera los snapshots de servicios anteriores; eliminar un servicio o un vehículo repone el stock de sus usos.
 - Combustible: `liters > 0`, precio ≥ 0, `fullTank`, `fuelType`, `totalCost`, no fechas futuras; `FuelLogs.totalesPeriodo`.
 - Locale español, `Intl`, sin mostrar `null`/`undefined` como dato; `—` para “sin dato”.
 
@@ -347,7 +350,7 @@ node --check js/views/VistaPartDetail.js
 Proyecto 3 usa issues `proyecto-3` + `fase-0`…`fase-5`. **#46–#73** están organizados por fases; estado actual consultar GitHub, no inferir por este README. Andrés y Sebastián trabajan en pareja sin pisar archivos ajenos; `db.js` no se cambia sin coordinación. Antes de push, quitar páginas temporales. Cerrar issues solo con aprobación.
 
 - #70 ya implementada `VistaSettings`; cierre administrativo no implica que #71/#73 estén completas.
-- **#71**: README + `docs/screenshots` + enlace de despliegue; la URL Netlify está registrada, las 12 capturas están incluidas, pero el snapshot necesita redeploy y validación final. Issue `closed` como `not_planned`, no `completed`.
+- **#71**: README + `docs/screenshots` + enlace de despliegue; la URL Netlify sirve el snapshot actual y las 12 capturas están incluidas. Issue `closed` como `not_planned`, no `completed`.
 - **#72**: PWA completada por Sebastián; requiere HTTPS o `localhost`, no `file://`; `manifest`, `sw`, `_headers`, iconos, instalación, offline, actualización y QR están en `main`.
-- **#73**: 16 escenarios, restricciones, reparto de commits, `git shortlog -sn --all`, no >80 % en una persona; no se puede cerrar sin pruebas y evidencia. La integración `app.js`, `BarraNavegacion`, carga de scripts y `Router.registrar` ya está en `main`; no implica que los 16 escenarios estén validados.
+- **#73**: 16 escenarios, restricciones, reparto de commits, `git shortlog -sn --all`, no >80 % en una persona. La evidencia de la última pasada (16/16) está publicada en la issue; falta la revisión del equipo para cerrarla.
 - Tu pendiente es #73; no reabrir ni modificar #72 ni archivos de Sebastián sin coordinación.

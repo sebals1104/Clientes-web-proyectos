@@ -82,7 +82,7 @@ class VistaSettings {
       : { disponible: false, instalada: false, plataforma: 'escritorio', contextoSeguro: false };
     if (estado.instalada) {
       boton.disabled = true;
-      estadoTexto.textContent = 'Bitácora ya está instalada en este dispositivo.';
+      estadoTexto.textContent = 'En Marcha ya está instalada en este dispositivo.';
       return;
     }
     if (!estado.contextoSeguro) {
@@ -92,7 +92,7 @@ class VistaSettings {
     }
     boton.disabled = false;
     if (estado.disponible) {
-      estadoTexto.textContent = 'El navegador permite instalar Bitácora ahora mismo.';
+      estadoTexto.textContent = 'El navegador permite instalar En Marcha ahora mismo.';
       return;
     }
     estadoTexto.textContent = estado.plataforma === 'ios'
@@ -104,7 +104,7 @@ class VistaSettings {
   async instalarApp() {
     if (typeof Instalacion !== 'object') return;
     if (Instalacion.instalada()) {
-      this.componentes.toast.mostrar('Bitácora ya está instalada.', 'info');
+      this.componentes.toast.mostrar('En Marcha ya está instalada.', 'info');
       return;
     }
     if (!Instalacion.disponible()) {
@@ -113,7 +113,7 @@ class VistaSettings {
     }
     const resultado = await Instalacion.solicitar();
     if (this.destruido) return;
-    if (resultado === 'accepted') this.componentes.toast.mostrar('Instalando Bitácora…', 'exito');
+    if (resultado === 'accepted') this.componentes.toast.mostrar('Instalando En Marcha…', 'exito');
     else if (resultado === 'dismissed') this.componentes.toast.mostrar('Instalación cancelada.', 'aviso');
     else if (resultado === 'error') this.componentes.toast.mostrar('No se pudo abrir la instalación.', 'error');
     this.renderAplicacion();
@@ -351,9 +351,10 @@ class VistaSettings {
   }
 
   // Borra datos y preferencias solo tras confirmación y texto exacto.
-  async borrarTodo() {
+  async borrarTodo(evento) {
     if (!this.validarFraseBorrado()) {
       this.elementos.errorBorrado.textContent = 'Escribe BORRAR TODO para confirmar.'; this.elementos.errorBorrado.hidden = false;
+      if (evento) evento.preventDefault();
       if (!this.destruido) this.componentes.toast.mostrar('No se borró nada: escribe BORRAR TODO.', 'error');
       return;
     }
@@ -381,16 +382,23 @@ class VistaSettings {
     try { return await navigator.storage.persisted(); } catch (_) { return null; }
   }
 
-  // Crea un respaldo ficticio completo, nuevo en cada llamada.
+  // Crea un respaldo ficticio completo, nuevo en cada llamada. Las fechas son
+  // del mes actual para que el ejemplo se vea en el período por defecto.
   static datosEjemplo() {
     const ahora = new Date().toISOString();
+    const local = fecha => {
+      const p = n => String(n).padStart(2, '0');
+      return fecha.getFullYear() + '-' + p(fecha.getMonth() + 1) + '-' + p(fecha.getDate()) + 'T' + p(fecha.getHours()) + ':' + p(fecha.getMinutes());
+    };
+    const hoy = new Date();
+    const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1, 8, 0);
     return {
-      schemaVersion: 1, app: 'vehicle-maintenance', exportedAt: ahora, preferences: {},
+      schemaVersion: 2, app: 'vehicle-maintenance', exportedAt: ahora, preferences: {},
       data: {
         vehicles: [{ id: 1, alias: 'Vehículo ejemplo', brand: 'Ejemplo', model: 'Demo', year: 2024, plate: 'EJEMPLO1', type: 'car', fuelType: 'gasoline', currentOdometer: 12000, image: '', notes: 'Datos ficticios', registrationDate: '2026-01-01T00:00:00.000Z', active: true, createdAt: ahora, updatedAt: ahora }],
-        services: [{ id: 1, vehicleId: 1, type: 'maintenance', category: 'engine', date: '2026-01-10T10:00', odometer: 10000, workshop: 'Taller ejemplo', description: 'Mantenimiento ejemplo', tasks: [{ name: 'Cambio de aceite', cost: 45, notes: '' }], partIds: [1], laborCost: 30, status: 'completed', completedAt: ahora, notes: '', totalCost: 100, createdAt: ahora, updatedAt: ahora }],
-        parts: [{ id: 1, vehicleId: 1, name: 'Filtro ejemplo', partNumber: 'EJ-1', brand: '', category: 'filters', supplier: '', unitCost: 25, quantity: 1, totalCost: 25, date: '2026-01-10T10:00', notes: '', createdAt: ahora, updatedAt: ahora }],
-        fuelLogs: [{ id: 1, vehicleId: 1, date: '2026-01-12T10:00', odometer: 11000, liters: 30, unitPrice: 1.3333, totalCost: 40, fullTank: true, gasStation: 'Gasolinera ejemplo', fuelType: 'gasoline', notes: '', createdAt: ahora, updatedAt: ahora }]
+        services: [{ id: 1, vehicleId: 1, type: 'maintenance', category: 'engine', date: local(inicioMes), odometer: 10000, workshop: 'Taller ejemplo', description: 'Mantenimiento ejemplo', tasks: [{ name: 'Cambio de aceite', cost: 45, notes: '' }], partsUsed: [{ partId: 1, name: 'Filtro ejemplo', quantity: 1, unitCost: 25, totalCost: 25 }], laborCost: 30, status: 'completed', completedAt: ahora, notes: '', totalCost: 100, createdAt: ahora, updatedAt: ahora }],
+        parts: [{ id: 1, name: 'Filtro ejemplo', partNumber: 'EJ-1', brand: '', category: 'filters', supplier: '', unitCost: 25, stock: 3, minStock: 1, notes: '', createdAt: ahora, updatedAt: ahora }],
+        fuelLogs: [{ id: 1, vehicleId: 1, date: local(hoy), odometer: 11000, liters: 30, unitPrice: 1.3333, totalCost: 40, fullTank: true, gasStation: 'Gasolinera ejemplo', fuelType: 'gasoline', notes: '', createdAt: ahora, updatedAt: ahora }]
       }
     };
   }
@@ -414,7 +422,7 @@ class VistaSettings {
   // Nombre de archivo seguro, sin usar texto no confiable.
   static nombreArchivo(fecha) {
     const d = new Date(fecha); const segura = isNaN(d) ? new Date() : d; const pad = n => String(n).padStart(2, '0');
-    return 'bitacora-respaldo-' + segura.getFullYear() + pad(segura.getMonth() + 1) + pad(segura.getDate()) + '-' + pad(segura.getHours()) + pad(segura.getMinutes()) + '.json';
+    return 'en-marcha-respaldo-' + segura.getFullYear() + pad(segura.getMonth() + 1) + pad(segura.getDate()) + '-' + pad(segura.getHours()) + pad(segura.getMinutes()) + '.json';
   }
 
   // Construye la estructura una vez; render() solo sincroniza sus valores.
@@ -441,7 +449,7 @@ class VistaSettings {
     const urlAplicacion = VistaSettings.urlAplicacion();
     const aplicacion = this.crearSeccion('Aplicación', 'Instalación como aplicación');
     const introAplicacion = document.createElement('p'); introAplicacion.className = 'vista-ajustes__nota';
-    introAplicacion.textContent = 'Instala Bitácora en este dispositivo para abrirla desde su propio ícono, sin la barra del navegador.';
+    introAplicacion.textContent = 'Instala En Marcha en este dispositivo para abrirla desde su propio ícono, sin la barra del navegador.';
     aplicacion.appendChild(introAplicacion);
     const accionesAplicacion = document.createElement('div'); accionesAplicacion.className = 'vista-ajustes__acciones';
     const instalarApp = this.crearBoton('instalar-app', 'Instalar como app', accionesAplicacion);
@@ -459,7 +467,7 @@ class VistaSettings {
     enlaceQr.href = urlAplicacion; enlaceQr.textContent = urlAplicacion;
     bloqueQr.appendChild(enlaceQr);
     const notaQr = document.createElement('p'); notaQr.className = 'vista-ajustes__nota';
-    notaQr.textContent = 'Escanea el código con la cámara de un teléfono para abrir Bitácora ahí y elegir «Instalar como app».';
+    notaQr.textContent = 'Escanea el código con la cámara de un teléfono para abrir En Marcha ahí y elegir «Instalar como app».';
     bloqueQr.appendChild(notaQr);
     aplicacion.appendChild(bloqueQr);
     raiz.appendChild(aplicacion);
@@ -520,7 +528,7 @@ class VistaSettings {
       titulo: 'Borrar todos los datos', mensaje: 'No hay copia de seguridad automática.', detalle: 'Se borrarán los cuatro stores y las preferencias.', contenido: confirmacion,
       confirmarTexto: 'Borrar todo', cancelarTexto: 'Cancelar'
     });
-    this.componentes.dialogoBorrar.crear(); this.escuchar(this.componentes.dialogoBorrar.raiz, 'confirmar', () => this.borrarTodo());
+    this.componentes.dialogoBorrar.crear(); this.escuchar(this.componentes.dialogoBorrar.raiz, 'confirmar', evento => this.borrarTodo(evento));
   }
 
   // Crea una sección accesible.

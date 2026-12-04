@@ -1,7 +1,8 @@
-// Punto de entrada de Bitácora
+// Punto de entrada de En Marcha
 //
-// Aplica la preferencia de tema, construye la barra de navegación, inicializa
-// el Toast global y registra las doce rutas de la SPA en el Router.
+// Carga los datos de ejemplo la primera vez (si la base está vacía), aplica la
+// preferencia de tema, construye la barra de navegación, inicializa el Toast
+// global y registra las doce rutas de la SPA en el Router.
 (function () {
   const ENLACES_NAV = [
     { ruta: 'dashboard', texto: 'Resumen' },
@@ -25,6 +26,38 @@
   function aplicarTema(tema) {
     const esOscuro = tema === 'dark';
     document.documentElement.setAttribute('data-tema', esOscuro ? 'oscuro' : 'claro');
+  }
+
+  // Carga los datos de ejemplo una sola vez, cuando la base está vacía.
+  // La marca en LocalStorage sobrevive a «Borrar todo», así que no se reponen.
+  async function sembrarDatosIniciales() {
+    const marca = 'vm.demoInicial';
+    try {
+      if (localStorage.getItem(marca) === '1') return;
+    } catch (_) {
+      return;
+    }
+
+    try {
+      const [vehiculos, servicios, repuestos, cargas] = await Promise.all([
+        DB.todos('vehicles'),
+        DB.todos('services'),
+        DB.todos('parts'),
+        DB.todos('fuelLogs')
+      ]);
+      const vacio = vehiculos.length === 0 && servicios.length === 0 && repuestos.length === 0 && cargas.length === 0;
+      if (vacio && typeof Respaldo !== 'undefined' && typeof VistaSettings === 'function') {
+        await Respaldo.importar(VistaSettings.datosEjemplo(), { aplicarPreferencias: false });
+      }
+    } catch (error) {
+      console.warn('No se pudieron cargar los datos de ejemplo:', error);
+    }
+
+    try {
+      localStorage.setItem(marca, '1');
+    } catch (_) {
+      // Sin LocalStorage la aplicación sigue funcionando sin la marca.
+    }
   }
 
   // Crea el botón de cambio rápido entre tema claro y oscuro en la cabecera.
@@ -126,13 +159,15 @@
     });
   }
 
-  function iniciarAplicacion() {
+  // Aplica el tema y los datos iniciales, y arranca la aplicación.
+  async function iniciarAplicacion() {
     const contenedorVista = document.getElementById('vista');
     const nav = document.getElementById('barra-navegacion');
     const cabecera = document.querySelector('.cabecera');
     if (!contenedorVista || typeof Router !== 'function') return;
 
     aplicarTema(obtenerTemaActual());
+    await sembrarDatosIniciales();
     construirNavegacion(nav);
     crearBotonTema(cabecera);
 
@@ -203,7 +238,7 @@
     ];
 
     const router = new Router(contenedorVista, {
-      tituloBase: 'Bitácora',
+      tituloBase: 'En Marcha',
       porDefecto: 'dashboard',
       rutas
     });
@@ -216,6 +251,9 @@
     }
     if (typeof CustomDate === 'function') {
       CustomDate.iniciarObservador();
+    }
+    if (typeof CustomNumber === 'function') {
+      CustomNumber.iniciarObservador();
     }
     if (typeof CustomAutocomplete === 'function') {
       CustomAutocomplete.iniciarObservador();

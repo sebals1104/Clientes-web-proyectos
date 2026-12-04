@@ -30,37 +30,63 @@ const Graficos = {
     return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
   },
 
+  // Etiqueta corta de importe para los ejes (sin símbolo de moneda).
+  ejeImporte(valor) {
+    return Dinero.formatearNumero(valor, 2);
+  },
+
+  // Opciones comunes de leyenda compacta en una línea.
+  leyendaCompacta(mostrar = true) {
+    return {
+      display: mostrar,
+      position: 'top',
+      align: 'start',
+      labels: {
+        boxWidth: 10,
+        boxHeight: 10,
+        usePointStyle: true,
+        pointStyle: 'rectRounded',
+        padding: 8,
+        font: { size: 11 }
+      }
+    };
+  },
+
+  // Opciones comunes de tooltip con importes en moneda.
+  tooltipImporte(formato) {
+    return {
+      callbacks: {
+        label: ctx => {
+          const valor = formato ? formato(ctx) : Dinero.formatear(ctx.parsed.y);
+          return ctx.dataset.label + ': ' + valor;
+        }
+      }
+    };
+  },
+
   // Paleta de colores del tema para los gráficos categóricos.
   paleta() {
     return ['--color-primario', '--color-acento', '--color-info', '--color-exito', '--color-aviso', '--color-error']
       .map(t => Graficos.color(t));
   },
 
-  // Mapa de partes por id.
-  conPartes(datos) {
-    const porParte = {};
-    datos.parts.forEach(p => { porParte[p.id] = p; });
-    return porParte;
-  },
-
   // Suma el costo de los servicios completados de un tipo en un mes.
-  sumaServicios(servicios, porParte, tipo, mes) {
+  sumaServicios(servicios, tipo, mes) {
     return Dinero.redondear(
       servicios
         .filter(s => s.type === tipo && String(s.date).slice(0, 7) === mes.clave)
-        .reduce((suma, s) => suma + Totales.costoServicio(s, porParte), 0)
+        .reduce((suma, s) => suma + Totales.costoServicio(s), 0)
     );
   },
 
   // G-01: gasto mensual por tipo (barras apiladas).
   gastoMensual(datos, p) {
     const meses = Graficos.meses(p.desde, p.hasta);
-    const porParte = Graficos.conPartes(datos);
     const servicios = datos.services.filter(s => s.status === 'completed' && Totales.enPeriodo(s, p.desde, p.hasta) && (!p.vehicleId || Number(s.vehicleId) === Number(p.vehicleId)));
     const cargas = datos.fuelLogs.filter(f => Totales.enPeriodo(f, p.desde, p.hasta) && (!p.vehicleId || Number(f.vehicleId) === Number(p.vehicleId)));
 
-    const mantenimiento = meses.map(m => Graficos.sumaServicios(servicios, porParte, 'maintenance', m));
-    const reparacion = meses.map(m => Graficos.sumaServicios(servicios, porParte, 'repair', m));
+    const mantenimiento = meses.map(m => Graficos.sumaServicios(servicios, 'maintenance', m));
+    const reparacion = meses.map(m => Graficos.sumaServicios(servicios, 'repair', m));
     const combustible = meses.map(m => Dinero.redondear(cargas.filter(f => String(f.date).slice(0, 7) === m.clave).reduce((s, f) => s + (Number(f.totalCost) || 0), 0)));
 
     if (![].concat(mantenimiento, reparacion, combustible).some(v => v > 0)) return null;
@@ -69,23 +95,37 @@ const Graficos = {
       data: {
         labels: meses.map(m => m.etiqueta),
         datasets: [
-          { label: 'Mantenimiento', data: mantenimiento, backgroundColor: Graficos.color('--color-primario') },
-          { label: 'Reparación', data: reparacion, backgroundColor: Graficos.color('--color-acento') },
-          { label: 'Combustible', data: combustible, backgroundColor: Graficos.color('--color-info') }
+          { label: 'Mantenimiento', data: mantenimiento, backgroundColor: Graficos.color('--color-primario'), borderRadius: 6, maxBarThickness: 48, categoryPercentage: 0.5, barPercentage: 0.85 },
+          { label: 'Reparación', data: reparacion, backgroundColor: Graficos.color('--color-acento'), borderRadius: 6, maxBarThickness: 48, categoryPercentage: 0.5, barPercentage: 0.85 },
+          { label: 'Combustible', data: combustible, backgroundColor: Graficos.color('--color-info'), borderRadius: 6, maxBarThickness: 48, categoryPercentage: 0.5, barPercentage: 0.85 }
         ]
       },
-      options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            ticks: { maxTicksLimit: 5, callback: v => Graficos.ejeImporte(v) }
+          }
+        },
+        plugins: {
+          legend: Graficos.leyendaCompacta(true),
+          tooltip: Graficos.tooltipImporte()
+        }
+      }
     };
   },
 
   // G-02: distribución por categoría (dona).
   categorias(datos, p) {
-    const porParte = Graficos.conPartes(datos);
     const servicios = datos.services.filter(s => s.status === 'completed' && Totales.enPeriodo(s, p.desde, p.hasta) && (!p.vehicleId || Number(s.vehicleId) === Number(p.vehicleId)));
     const porCategoria = {};
     servicios.forEach(s => {
       const clave = s.category || 'General';
-      porCategoria[clave] = (porCategoria[clave] || 0) + Totales.costoServicio(s, porParte);
+      porCategoria[clave] = (porCategoria[clave] || 0) + Totales.costoServicio(s);
     });
     const categorias = Object.keys(porCategoria).filter(c => porCategoria[c] > 0);
     if (categorias.length === 0) return null;
@@ -93,10 +133,26 @@ const Graficos = {
     return {
       type: 'doughnut',
       data: {
-        labels: categorias,
-        datasets: [{ data: categorias.map(c => Dinero.redondear(porCategoria[c])), backgroundColor: categorias.map((_, i) => paleta[i % paleta.length]) }]
+        labels: categorias.map(c => Enums.etiquetaDe(Enums.categoriasServicio, c) || c),
+        datasets: [{
+          data: categorias.map(c => Dinero.redondear(porCategoria[c])),
+          backgroundColor: categorias.map((_, i) => paleta[i % paleta.length]),
+          borderWidth: 0
+        }]
       },
-      options: { responsive: true, maintainAspectRatio: false }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: Object.assign(Graficos.leyendaCompacta(true), { position: 'bottom', align: 'center' }),
+          tooltip: {
+            callbacks: {
+              label: ctx => ctx.label + ': ' + Dinero.formatear(ctx.parsed)
+            }
+          }
+        }
+      }
     };
   },
 
@@ -106,9 +162,32 @@ const Graficos = {
     const cargas = datos.fuelLogs.filter(f => Number(f.vehicleId) === Number(p.vehicleId));
     const datosGrafico = Rendimiento.datosGrafico(cargas);
     if (!datosGrafico || !datosGrafico.datasets || !datosGrafico.datasets[0].data.some(v => v != null)) return null;
-    datosGrafico.datasets[0].borderColor = Graficos.color('--color-primario');
-    datosGrafico.datasets[0].backgroundColor = Graficos.color('--color-primario');
-    return { type: 'line', data: datosGrafico, options: { responsive: true, maintainAspectRatio: false } };
+    const primario = Graficos.color('--color-primario');
+    datosGrafico.datasets[0].borderColor = primario;
+    datosGrafico.datasets[0].backgroundColor = primario;
+    datosGrafico.datasets[0].borderWidth = 2;
+    datosGrafico.datasets[0].pointRadius = 2;
+    datosGrafico.datasets[0].pointHoverRadius = 4;
+    return {
+      type: 'line',
+      data: datosGrafico,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 6 } },
+          y: { beginAtZero: true, ticks: { maxTicksLimit: 5, callback: v => Graficos.ejeImporte(v) } }
+        },
+        plugins: {
+          legend: Graficos.leyendaCompacta(false),
+          tooltip: {
+            callbacks: {
+              label: ctx => 'Rendimiento: ' + Dinero.formatearNumero(ctx.parsed.y, 2) + ' ' + (datosGrafico.datasets[0].label.match(/\(([^)]+)\)/) || [])[1]
+            }
+          }
+        }
+      }
+    };
   },
 
   // G-04: costo por kilómetro mes a mes (líneas).
@@ -126,19 +205,39 @@ const Graficos = {
       }
     });
     if (valores.length === 0) return null;
+    const primario = Graficos.color('--color-primario');
     return {
       type: 'line',
       data: {
         labels: etiquetas,
-        datasets: [{ label: 'Costo por km', data: valores, tension: 0.2, borderColor: Graficos.color('--color-primario'), backgroundColor: Graficos.color('--color-primario') }]
+        datasets: [{
+          label: 'Costo por km',
+          data: valores,
+          tension: 0.25,
+          borderColor: primario,
+          backgroundColor: primario,
+          borderWidth: 2,
+          pointRadius: 2,
+          pointHoverRadius: 4
+        }]
       },
-      options: { responsive: true, maintainAspectRatio: false }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 6 } },
+          y: { beginAtZero: true, ticks: { maxTicksLimit: 5, callback: v => Graficos.ejeImporte(v) } }
+        },
+        plugins: {
+          legend: Graficos.leyendaCompacta(false),
+          tooltip: Graficos.tooltipImporte()
+        }
+      }
     };
   },
 
-  // G-05: comparativa entre vehículos (barras agrupadas).
+  // G-05: comparativa entre vehículos (gasto total por vehículo).
   comparativa(datos, p) {
-    const porParte = Graficos.conPartes(datos);
     const etiquetas = [];
     const gastos = [];
     const cantidades = [];
@@ -146,7 +245,7 @@ const Graficos = {
       if (p.vehicleId && Number(v.id) !== Number(p.vehicleId)) return;
       const servicios = datos.services.filter(s => Number(s.vehicleId) === Number(v.id) && s.status === 'completed' && Totales.enPeriodo(s, p.desde, p.hasta));
       const cargas = datos.fuelLogs.filter(f => Number(f.vehicleId) === Number(v.id) && Totales.enPeriodo(f, p.desde, p.hasta));
-      const gasto = servicios.reduce((s, sv) => s + Totales.costoServicio(sv, porParte), 0) + cargas.reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
+      const gasto = servicios.reduce((s, sv) => s + Totales.costoServicio(sv), 0) + cargas.reduce((s, c) => s + (Number(c.totalCost) || 0), 0);
       if (gasto > 0 || servicios.length > 0) {
         etiquetas.push(v.alias);
         gastos.push(Dinero.redondear(gasto));
@@ -158,18 +257,38 @@ const Graficos = {
       type: 'bar',
       data: {
         labels: etiquetas,
-        datasets: [
-          { label: 'Gasto total', data: gastos, backgroundColor: Graficos.color('--color-primario') },
-          { label: 'Servicios', data: cantidades, backgroundColor: Graficos.color('--color-info') }
-        ]
+        datasets: [{
+          label: 'Gasto total',
+          data: gastos,
+          backgroundColor: Graficos.color('--color-primario'),
+          borderRadius: 6,
+          maxBarThickness: 48,
+          categoryPercentage: 0.5,
+          barPercentage: 0.85
+        }]
       },
-      options: { responsive: true, maintainAspectRatio: false }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, ticks: { maxTicksLimit: 5, callback: v => Graficos.ejeImporte(v) } }
+        },
+        plugins: {
+          legend: Graficos.leyendaCompacta(false),
+          tooltip: {
+            callbacks: {
+              label: ctx => 'Gasto total: ' + Dinero.formatear(ctx.parsed.y),
+              afterLabel: ctx => 'Servicios: ' + (cantidades[ctx.dataIndex] || 0)
+            }
+          }
+        }
+      }
     };
   },
 
   // Últimos cinco registros (servicios y cargas) ordenados por fecha descendente.
   ultimosRegistros(datos) {
-    const porParte = Graficos.conPartes(datos);
     const alias = {};
     datos.vehicles.forEach(v => { alias[v.id] = v.alias; });
     const registros = [];
@@ -179,7 +298,7 @@ const Graficos = {
         fecha: s.date,
         createdAt: s.createdAt || '',
         vehiculo: alias[s.vehicleId] || 'Vehículo',
-        costo: s.status === 'completed' ? Totales.costoServicio(s, porParte) : 0,
+        costo: s.status === 'completed' ? Totales.costoServicio(s) : 0,
         pendiente: s.status === 'pending'
       });
     });

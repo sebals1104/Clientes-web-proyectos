@@ -1,10 +1,10 @@
-// Service Worker de Bitácora (#72)
+// Service Worker de En Marcha (#72)
 //
 // Cachea el App Shell en la instalación, limpia versiones anteriores en
 // activate, responde offline desde caché (con fallback a index.html para
 // navegaciones) y soporta activación inmediata vía mensaje SKIP_WAITING.
 
-const CACHE_NAME = 'bitacora-app-shell-v4';
+const CACHE_NAME = 'en-marcha-app-shell-v8';
 
 const APP_SHELL = [
   './',
@@ -46,6 +46,7 @@ const APP_SHELL = [
   './js/components/ChartCard.js',
   './js/components/CustomSelect.js',
   './js/components/CustomDate.js',
+  './js/components/CustomNumber.js',
   './js/components/CustomAutocomplete.js',
   './js/components/InstallPrompt.js',
   './js/components/OfflineBanner.js',

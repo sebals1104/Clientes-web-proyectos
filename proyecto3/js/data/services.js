@@ -1,10 +1,10 @@
 // Store de servicios (mantenimientos y reparaciones) (#50)
 //
-// CRUD de servicios sobre IndexedDB: tareas embebidas, repuestos asociados
-// (partIds), estado pendiente/completado y costo total calculado. Las
-// operaciones que tocan varios stores (guardar con repuestos y odómetro,
-// asociar/desasociar) van en una sola transacción. El recálculo del odómetro
-// al eliminar se completa en el dominio (issue #55).
+// CRUD de servicios sobre IndexedDB: tareas embebidas, repuestos usados
+// (partsUsed con el costo del momento de uso), estado pendiente/completado y
+// costo total calculado. Al guardar descuenta stock del inventario; al quitar
+// partes, reducir cantidades o eliminar el servicio, repone stock. Todas las
+// operaciones que tocan servicios y repuestos van en una sola transacción.
 const Servicios = {
   // Convierte los datos sueltos en un servicio con tipos correctos.
   normalizar(datos) {
@@ -22,7 +22,15 @@ const Servicios = {
         cost: Number(tarea.cost) || 0,
         notes: String(tarea.notes || '').trim()
       })) : [],
-      partIds: Array.isArray(d.partIds) ? [...new Set(d.partIds.map(Number))].filter(Number.isInteger) : [],
+      partsUsed: Array.isArray(d.partsUsed) ? d.partsUsed.map(uso => ({
+        partId: Number(uso.partId),
+        name: String(uso.name || '').trim(),
+        quantity: Math.max(0, Math.floor(Number(uso.quantity) || 0)),
+        unitCost: Dinero.redondear(Number(uso.unitCost) || 0),
+        totalCost: uso.totalCost != null
+          ? Dinero.redondear(Number(uso.totalCost))
+          : Dinero.redondear((Number(uso.unitCost) || 0) * (Number(uso.quantity) || 0))
+      })).filter(uso => Number.isInteger(uso.partId) && uso.partId > 0 && uso.quantity > 0) : [],
       laborCost: Number(d.laborCost) || 0,
       status: d.status === 'pending' ? 'pending' : 'completed',
       completedAt: d.completedAt || null,
@@ -49,14 +57,68 @@ const Servicios = {
     });
   },
 
-  // Lee los repuestos asociados dentro de una transacción.
-  async leerRepuestos(stores, partIds) {
-    const repuestos = [];
-    for (const id of (partIds || [])) {
-      const repuesto = await pedir(stores.parts.get(Number(id)));
-      if (repuesto) repuestos.push(repuesto);
+  // Convierte los snapshots de uso en la lista mínima { partId, quantity }.
+  aUsos(partsUsed) {
+    return (partsUsed || [])
+      .map(uso => ({ partId: Number(uso.partId), quantity: Math.max(0, Math.floor(Number(uso.quantity) || 0)) }))
+      .filter(uso => Number.isInteger(uso.partId) && uso.partId > 0 && uso.quantity > 0);
+  },
+
+  // Agrupa por partId sumando cantidades repetidas; devuelve un Map ordenado.
+  agruparUsos(lista) {
+    const mapa = new Map();
+    (lista || []).forEach(uso => {
+      const partId = Number(uso.partId);
+      const cantidad = Math.max(0, Math.floor(Number(uso.quantity) || 0));
+      if (!Number.isInteger(partId) || partId <= 0 || cantidad <= 0) return;
+      mapa.set(partId, (mapa.get(partId) || 0) + cantidad);
+    });
+    return mapa;
+  },
+
+  // Reconcilia el stock con los usos deseados y devuelve los snapshots finales.
+  // Mantiene el costo unitario original de las partes que ya estaban en el servicio.
+  async consumirUsos(stores, deseados, previos) {
+    const restantes = new Map();
+    (previos || []).forEach(uso => {
+      const partId = Number(uso.partId);
+      if (Number.isInteger(partId) && partId > 0) restantes.set(partId, uso);
+    });
+
+    const resultado = [];
+    for (const [partId, cantidad] of deseados) {
+      const previo = restantes.get(partId);
+      if (previo) {
+        restantes.delete(partId);
+        const delta = cantidad - (Number(previo.quantity) || 0);
+        if (delta !== 0) await Repuestos.ajustarStockTx(stores, partId, -delta);
+        const unitario = Number(previo.unitCost) || 0;
+        resultado.push({
+          partId,
+          name: previo.name,
+          quantity: cantidad,
+          unitCost: unitario,
+          totalCost: Dinero.redondear(unitario * cantidad)
+        });
+      } else {
+        const item = await Repuestos.ajustarStockTx(stores, partId, -cantidad);
+        if (!item) throw new Error('El repuesto ya no está en el inventario.');
+        const unitario = Number(item.unitCost) || 0;
+        resultado.push({
+          partId,
+          name: item.name,
+          quantity: cantidad,
+          unitCost: unitario,
+          totalCost: Dinero.redondear(unitario * cantidad)
+        });
+      }
     }
-    return repuestos;
+
+    // Partes que ya no se usan: se repone su stock si el ítem sigue existiendo.
+    for (const [partId, previo] of restantes) {
+      await Repuestos.ajustarStockTx(stores, partId, Number(previo.quantity) || 0);
+    }
+    return resultado;
   },
 
   // Actualiza el odómetro del vehículo dentro de la transacción. Una lectura
@@ -74,20 +136,20 @@ const Servicios = {
     }
   },
 
-  // Costo total: tareas + repuestos + mano de obra, redondeado al final.
-  calcularTotal(servicio, repuestos) {
+  // Costo total: tareas + mano de obra + repuestos usados, redondeado al final.
+  calcularTotal(servicio) {
     const tareas = (servicio.tasks || []).reduce((suma, t) => suma + (Number(t.cost) || 0), 0);
     const labor = Number(servicio.laborCost) || 0;
-    const partes = (repuestos || []).reduce((suma, p) => suma + (Number(p.totalCost) || 0), 0);
+    const partes = (servicio.partsUsed || []).reduce((suma, p) => suma + (Number(p.totalCost) || 0), 0);
     return Dinero.redondear(tareas + labor + partes);
   },
 
   // Devuelve una copia del servicio con su costo total recién calculado.
-  conTotal(servicio, repuestos) {
-    return Object.assign({}, servicio, { totalCost: Servicios.calcularTotal(servicio, repuestos) });
+  conTotal(servicio) {
+    return Object.assign({}, servicio, { totalCost: Servicios.calcularTotal(servicio) });
   },
 
-  // Crea un servicio (actualizando el odómetro del vehículo si corresponde).
+  // Crea un servicio, descuenta los repuestos usados y actualiza el odómetro.
   async crear(datos) {
     const servicio = Servicios.normalizar(datos);
     Servicios.validar(servicio);
@@ -97,8 +159,9 @@ const Servicios = {
     if (servicio.status === 'completed' && !servicio.completedAt) servicio.completedAt = ahora;
 
     const id = await DB.enTransaccion(['services', 'vehicles', 'parts'], 'readwrite', async stores => {
-      const repuestos = await Servicios.leerRepuestos(stores, servicio.partIds);
-      servicio.totalCost = Servicios.calcularTotal(servicio, repuestos);
+      const deseados = Servicios.agruparUsos(datos.partsUsed);
+      servicio.partsUsed = await Servicios.consumirUsos(stores, deseados, []);
+      servicio.totalCost = Servicios.calcularTotal(servicio);
       const nuevoId = await pedir(stores.services.add(servicio));
       await Servicios.actualizarOdometroEnTx(stores, servicio.vehicleId, servicio.odometer, true);
       return nuevoId;
@@ -106,7 +169,7 @@ const Servicios = {
     return Object.assign(servicio, { id });
   },
 
-  // Guarda los cambios de un servicio existente.
+  // Guarda los cambios de un servicio y reconcilia el stock de sus repuestos.
   async actualizar(id, datos) {
     const actual = await DB.obtener('services', Number(id));
     if (!actual) throw new Error('El servicio no existe.');
@@ -117,8 +180,10 @@ const Servicios = {
     servicio.updatedAt = new Date().toISOString();
 
     await DB.enTransaccion(['services', 'vehicles', 'parts'], 'readwrite', async stores => {
-      const repuestos = await Servicios.leerRepuestos(stores, servicio.partIds);
-      servicio.totalCost = Servicios.calcularTotal(servicio, repuestos);
+      const crudo = datos.partsUsed === undefined ? actual.partsUsed : datos.partsUsed;
+      const deseados = Servicios.agruparUsos(crudo);
+      servicio.partsUsed = await Servicios.consumirUsos(stores, deseados, actual.partsUsed || []);
+      servicio.totalCost = Servicios.calcularTotal(servicio);
       await pedir(stores.services.put(servicio));
       await Servicios.actualizarOdometroEnTx(stores, servicio.vehicleId, servicio.odometer, false);
     });
@@ -138,88 +203,52 @@ const Servicios = {
     return servicio;
   },
 
-  // Elimina un servicio; sus repuestos vuelven a quedar pendientes (no se borran).
+  // Elimina un servicio y repone el stock de los repuestos que usaba.
   async eliminar(id) {
-    return DB.enTransaccion('services', 'readwrite', async stores => {
+    return DB.enTransaccion(['services', 'parts'], 'readwrite', async stores => {
       const servicio = await pedir(stores.services.get(Number(id)));
       if (!servicio) throw new Error('El servicio no existe.');
+      for (const uso of (servicio.partsUsed || [])) {
+        await Repuestos.ajustarStockTx(stores, uso.partId, Number(uso.quantity) || 0);
+      }
       stores.services.delete(Number(id));
       return servicio;
     });
   },
 
-  // Asocia un repuesto al servicio aplicando las reglas de vehículo y unicidad.
-  async asociarRepuesto(serviceId, partId) {
-    return DB.enTransaccion(['services', 'parts'], 'readwrite', async stores => {
-      const servicio = await pedir(stores.services.get(Number(serviceId)));
-      if (!servicio) throw new Error('El servicio no existe.');
-      const repuesto = await pedir(stores.parts.get(Number(partId)));
-      if (!repuesto) throw new Error('El repuesto no existe.');
-
-      const ids = servicio.partIds || [];
-      if (ids.includes(Number(partId))) return Servicios.conTotal(servicio, await Servicios.leerRepuestos(stores, ids));
-
-      const todos = await pedir(stores.services.getAll());
-      const enOtro = todos.some(s => s.id !== Number(serviceId) && (s.partIds || []).includes(Number(partId)));
-      if (enOtro) throw new Error('El repuesto ya está asociado a otro servicio. Desasócialo primero.');
-
-      if (repuesto.vehicleId == null) {
-        repuesto.vehicleId = servicio.vehicleId;
-        repuesto.updatedAt = new Date().toISOString();
-        await pedir(stores.parts.put(repuesto));
-      } else if (Number(repuesto.vehicleId) !== Number(servicio.vehicleId)) {
-        throw new Error('El repuesto pertenece a otro vehículo.');
-      }
-
-      servicio.partIds = ids.concat(Number(partId));
-      servicio.updatedAt = new Date().toISOString();
-      const repuestos = await Servicios.leerRepuestos(stores, servicio.partIds);
-      servicio.totalCost = Servicios.calcularTotal(servicio, repuestos);
-      await pedir(stores.services.put(servicio));
-      return Servicios.conTotal(servicio, repuestos);
-    });
+  // Agrega unidades de un repuesto del inventario al servicio.
+  async agregarRepuesto(serviceId, partId, cantidad = 1) {
+    const actual = await Servicios.obtener(Number(serviceId));
+    if (!actual) throw new Error('El servicio no existe.');
+    const unidades = Math.max(1, Math.floor(Number(cantidad) || 1));
+    const usos = Servicios.aUsos(actual.partsUsed);
+    const existente = usos.find(uso => uso.partId === Number(partId));
+    if (existente) existente.quantity += unidades;
+    else usos.push({ partId: Number(partId), quantity: unidades });
+    return Servicios.actualizar(serviceId, { partsUsed: usos });
   },
 
-  // Quita un repuesto del servicio; el repuesto vuelve a quedar pendiente.
-  async desasociarRepuesto(serviceId, partId) {
-    return DB.enTransaccion(['services', 'parts'], 'readwrite', async stores => {
-      const servicio = await pedir(stores.services.get(Number(serviceId)));
-      if (!servicio) throw new Error('El servicio no existe.');
-      servicio.partIds = (servicio.partIds || []).filter(id => Number(id) !== Number(partId));
-      servicio.updatedAt = new Date().toISOString();
-      const repuestos = await Servicios.leerRepuestos(stores, servicio.partIds);
-      servicio.totalCost = Servicios.calcularTotal(servicio, repuestos);
-      await pedir(stores.services.put(servicio));
-      return Servicios.conTotal(servicio, repuestos);
-    });
+  // Quita un repuesto del servicio y repone su stock.
+  async quitarRepuesto(serviceId, partId) {
+    const actual = await Servicios.obtener(Number(serviceId));
+    if (!actual) throw new Error('El servicio no existe.');
+    const usos = Servicios.aUsos(actual.partsUsed).filter(uso => uso.partId !== Number(partId));
+    return Servicios.actualizar(serviceId, { partsUsed: usos });
   },
 
   // Devuelve un servicio con su costo total recién calculado, o null.
   async obtener(id) {
     const servicio = await DB.obtener('services', Number(id));
-    if (!servicio) return null;
-    const repuestos = await Servicios.repuestosDe(servicio.partIds);
-    return Servicios.conTotal(servicio, repuestos);
-  },
-
-  // Lee los repuestos asociados (fuera de una transacción).
-  async repuestosDe(partIds) {
-    const repuestos = [];
-    for (const id of (partIds || [])) {
-      const repuesto = await DB.obtener('parts', Number(id));
-      if (repuesto) repuestos.push(repuesto);
-    }
-    return repuestos;
+    return servicio ? Servicios.conTotal(servicio) : null;
   },
 
   // Devuelve los servicios que cumplen los filtros, con su costo total.
   async listar(filtros = {}) {
-    const [todos, repuestos] = await Promise.all([DB.todos('services'), DB.todos('parts')]);
-    const porId = new Map(repuestos.map(p => [p.id, p]));
+    const todos = await DB.todos('services');
     return todos
       .filter(s => Servicios.coincide(s, filtros))
       .sort(Servicios.ordenar)
-      .map(s => Servicios.conTotal(s, (s.partIds || []).map(id => porId.get(Number(id))).filter(Boolean)));
+      .map(s => Servicios.conTotal(s));
   },
 
   // Indica si un servicio cumple los filtros (vehículo, tipo, categoría, estado, fechas y texto).

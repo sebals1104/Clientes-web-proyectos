@@ -99,6 +99,22 @@ class VistaVehiculos {
       this.criterios = evento.detail;
       this.render();
     });
+    // La acción de la tarjeta burbujea hasta la lista, que sobrevive al render.
+    this.escuchar(this.elementos.lista, 'alternar-activo', evento => this.alternarActivo(evento.detail));
+  }
+
+  // Archiva o reactiva el vehículo y refresca la lista.
+  async alternarActivo(detalle) {
+    const { id, activo } = detalle || {};
+    if (!id) return;
+    try {
+      const actualizado = await Vehiculos.cambiarActivo(id, !activo);
+      if (this.destruido) return;
+      this.componentes.toast.mostrar(actualizado.active === false ? 'Vehículo archivado.' : 'Vehículo reactivado.', 'exito');
+      await this.cargar();
+    } catch (error) {
+      if (!this.destruido) this.componentes.toast.mostrar(error.message || 'No se pudo cambiar el estado.', 'error');
+    }
   }
 
   // Registra un listener y lo guarda para quitarlo al destruir.

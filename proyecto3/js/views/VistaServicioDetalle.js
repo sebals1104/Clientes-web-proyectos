@@ -1,8 +1,9 @@
 // Vista de detalle de servicio (#65)
 //
-// Muestra el servicio completo (datos, tareas y repuestos) con su costo total.
-// Permite editar (modal), cambiar el estado pendiente/completado, eliminar con
-// confirmación y registrar o desasociar repuestos. Recibe { id } del Router.
+// Muestra el servicio completo (datos, tareas y repuestos usados) con su costo
+// total. Permite editar (modal), cambiar el estado pendiente/completado,
+// eliminar con confirmación y agregar o quitar repuestos del inventario.
+// Recibe { id } del Router.
 class VistaServicioDetalle {
   constructor(contenedor, props = {}) {
     this.contenedor = contenedor;
@@ -10,7 +11,8 @@ class VistaServicioDetalle {
     this.id = Number(props.id);
     this.servicio = null;
     this.vehiculo = null;
-    this.repuestos = [];               // repuestos asociados
+    this.inventario = [];
+    this.partesUsadas = [];            // snapshots de partsUsed
     this.vehiculosActivos = [];
     this.raiz = null;
     this.componentes = {};
@@ -18,7 +20,7 @@ class VistaServicioDetalle {
     this.destruido = false;
   }
 
-  // Crea la estructura, monta modal, diálogo y avisos, y carga el servicio.
+  // Crea la estructura, monta modales, diálogo y avisos, y carga el servicio.
   crear() {
     const raiz = document.createElement('section');
     raiz.className = 'vista-servicio';
@@ -29,7 +31,7 @@ class VistaServicioDetalle {
     this.componentes.toast = new Toast(this.contenedor, {});
     this.componentes.toast.crear();
     this.configurarModalEditar();
-    this.configurarModalRepuesto();
+    this.configurarModalAgregar();
     this.configurarDialogo();
     this.cargar();
     return raiz;
@@ -41,11 +43,11 @@ class VistaServicioDetalle {
     this.componentes.modalEditar.crear();
   }
 
-  // Crea el modal de registrar repuesto con su formulario.
-  configurarModalRepuesto() {
-    const form = this.crearFormularioRepuesto();
-    this.componentes.modalRepuesto = new Modal(this.contenedor, { titulo: 'Registrar repuesto', contenido: form });
-    this.componentes.modalRepuesto.crear();
+  // Crea el modal para agregar un repuesto del inventario al servicio.
+  configurarModalAgregar() {
+    const form = this.crearFormularioAgregar();
+    this.componentes.modalAgregar = new Modal(this.contenedor, { titulo: 'Agregar repuesto del inventario', contenido: form });
+    this.componentes.modalAgregar.crear();
     form.addEventListener('submit', evento => {
       evento.preventDefault();
       this.guardarRepuesto();
@@ -56,79 +58,70 @@ class VistaServicioDetalle {
   configurarDialogo() {
     this.componentes.dialogo = new ConfirmDialog(this.contenedor, {
       titulo: 'Eliminar servicio',
-      mensaje: 'Esta acción no se puede deshacer. Los repuestos volverán a quedar pendientes.',
+      mensaje: 'Esta acción no se puede deshacer. Los repuestos usados volverán al inventario.',
       confirmarTexto: 'Eliminar'
     });
     this.componentes.dialogo.crear();
     this.escuchar(this.componentes.dialogo.raiz, 'confirmar', () => this.eliminar());
   }
 
-  // Construye el formulario de registrar repuesto.
-  crearFormularioRepuesto() {
+  // Construye el formulario de agregar repuesto: selector y cantidad.
+  crearFormularioAgregar() {
     const form = document.createElement('form');
     form.className = 'formulario';
     form.noValidate = true;
 
-    const categorias = Enums.categoriasRepuesto;
-    const campos = [
-      ['nombre', 'Nombre', 'text'],
-      ['marca', 'Marca (opcional)', 'text'],
-      ['numero', 'Número de parte (opcional)', 'text'],
-      ['categoria', 'Categoría', 'select'],
-      ['cantidad', 'Cantidad', 'number'],
-      ['costo', 'Costo unitario', 'number'],
-      ['proveedor', 'Proveedor (opcional)', 'text']
-    ];
-    campos.forEach(([nombre, etiqueta, tipo]) => {
-      const campo = document.createElement('div');
-      campo.className = 'formulario__campo';
-      const label = document.createElement('label');
-      label.textContent = etiqueta;
-      let control;
-      if (tipo === 'select') {
-        control = document.createElement('select');
-        const vacia = document.createElement('option');
-        vacia.value = '';
-        vacia.textContent = '—';
-        control.appendChild(vacia);
-        categorias.forEach(c => {
-          const op = document.createElement('option');
-          op.value = c.valor;
-          op.textContent = c.etiqueta;
-          control.appendChild(op);
-        });
-      } else {
-        control = document.createElement('input');
-        control.type = tipo;
-        if (tipo === 'number') { control.min = '0'; control.step = '0.01'; }
-      }
-      control.name = nombre;
-      label.appendChild(control);
-      campo.appendChild(label);
-      form.appendChild(campo);
+    const campoParte = document.createElement('div');
+    campoParte.className = 'formulario__campo';
+    const labelParte = document.createElement('label');
+    labelParte.textContent = 'Repuesto';
+    const select = document.createElement('select');
+    select.name = 'partId';
+    select.className = 'formulario__control';
+    const vacia = document.createElement('option');
+    vacia.value = '';
+    vacia.textContent = 'Elige un repuesto…';
+    select.appendChild(vacia);
+    this.inventario.forEach(parte => {
+      const stock = Number(parte.stock) || 0;
+      if (stock <= 0) return;
+      const op = document.createElement('option');
+      op.value = String(parte.id);
+      op.textContent = parte.name + ' — ' + stock + ' en stock — ' + Dinero.formatear(parte.unitCost);
+      select.appendChild(op);
     });
+    labelParte.appendChild(select);
+    campoParte.appendChild(labelParte);
+
+    const campoCantidad = document.createElement('div');
+    campoCantidad.className = 'formulario__campo';
+    const labelCantidad = document.createElement('label');
+    labelCantidad.textContent = 'Cantidad';
+    const cantidad = document.createElement('input');
+    cantidad.type = 'number';
+    cantidad.name = 'quantity';
+    cantidad.className = 'formulario__control';
+    cantidad.min = '1';
+    cantidad.step = '1';
+    cantidad.value = '1';
+    labelCantidad.appendChild(cantidad);
+    campoCantidad.appendChild(labelCantidad);
 
     const guardar = document.createElement('button');
     guardar.type = 'submit';
     guardar.className = 'formulario__guardar';
-    guardar.textContent = 'Guardar repuesto';
-    form.appendChild(guardar);
-    return form;
-  }
+    guardar.textContent = 'Agregar';
 
-  // Lee los valores del formulario de repuesto.
-  leerRepuesto() {
-    const form = this.componentes.modalRepuesto.cuerpo.querySelector('form');
-    const valor = n => form.elements[n] ? form.elements[n].value : '';
-    return {
-      name: valor('nombre').trim(),
-      brand: valor('marca').trim(),
-      partNumber: valor('numero').trim(),
-      category: valor('categoria'),
-      quantity: Number(valor('cantidad')) || 1,
-      unitCost: Number(valor('costo')) || 0,
-      supplier: valor('proveedor').trim()
-    };
+    form.append(campoParte, campoCantidad, guardar);
+
+    // Ajusta el máximo de cantidad al stock del repuesto elegido.
+    select.addEventListener('change', () => {
+      const parte = this.inventario.find(p => Number(p.id) === Number(select.value));
+      cantidad.max = parte ? String(Number(parte.stock) || 0) : '';
+      if (parte) cantidad.value = '1';
+    });
+
+    return form;
   }
 
   // Registra un listener y lo guarda para quitarlo al destruir.
@@ -137,7 +130,7 @@ class VistaServicioDetalle {
     this.oyentes.push({ elemento, tipo, funcion });
   }
 
-  // Carga el servicio, su vehículo y sus repuestos, o muestra el error.
+  // Carga el servicio, su vehículo y el inventario, o muestra el error.
   async cargar() {
     this.raiz.replaceChildren();
     const carga = new LoadingState(this.raiz, { texto: 'Cargando servicio…' });
@@ -156,7 +149,7 @@ class VistaServicioDetalle {
       return;
     }
 
-    const [vehiculo, todos, vehiculos] = await Promise.all([
+    const [vehiculo, inventario, vehiculos] = await Promise.all([
       Vehiculos.obtener(this.servicio.vehicleId),
       Repuestos.listar(),
       Vehiculos.listar()
@@ -164,9 +157,8 @@ class VistaServicioDetalle {
     if (this.destruido) return;
     this.vehiculo = vehiculo || { alias: 'Vehículo' };
     this.vehiculosActivos = vehiculos.filter(v => v.active !== false);
-    const porId = {};
-    todos.forEach(p => { porId[p.id] = p; });
-    this.repuestos = (this.servicio.partIds || []).map(id => porId[Number(id)]).filter(Boolean);
+    this.inventario = inventario;
+    this.partesUsadas = this.servicio.partsUsed || [];
     this.render();
   }
 
@@ -182,7 +174,7 @@ class VistaServicioDetalle {
     error.raiz.appendChild(enlace);
   }
 
-  // Pinta la ficha, las tareas y los repuestos.
+  // Pinta la ficha, las tareas y los repuestos usados.
   render() {
     const s = this.servicio;
     const raiz = this.raiz;
@@ -290,43 +282,54 @@ class VistaServicioDetalle {
     return seccion;
   }
 
-  // Crea la sección de repuestos con su acción de registrar.
+  // Crea la sección de repuestos usados con su acción de agregar.
   crearRepuestos() {
     const seccion = document.createElement('section');
     seccion.className = 'servicio-repuestos';
     const cabecera = document.createElement('div');
     cabecera.className = 'servicio-repuestos__cabecera';
     const titulo = document.createElement('h3');
-    titulo.textContent = 'Repuestos';
-    const registrar = document.createElement('button');
-    registrar.type = 'button';
-    registrar.className = 'vista-servicios__nuevo';
-    registrar.dataset.accion = 'registrar-repuesto';
-    registrar.textContent = 'Registrar repuesto';
-    cabecera.append(titulo, registrar);
+    titulo.textContent = 'Repuestos usados';
+    const agregar = document.createElement('button');
+    agregar.type = 'button';
+    agregar.className = 'vista-servicios__nuevo';
+    agregar.dataset.accion = 'agregar-repuesto';
+    agregar.textContent = 'Agregar del inventario';
+    cabecera.append(titulo, agregar);
     seccion.appendChild(cabecera);
 
     const lista = document.createElement('ul');
     lista.className = 'servicio-repuestos__lista';
-    if (this.repuestos.length === 0) {
+    if (this.partesUsadas.length === 0) {
       const vacio = document.createElement('li');
       vacio.className = 'servicio-repuestos__vacio';
-      vacio.textContent = 'Este servicio no tiene repuestos asociados.';
+      vacio.textContent = 'Este servicio no usó repuestos.';
       lista.appendChild(vacio);
     } else {
-      this.repuestos.forEach(p => {
+      this.partesUsadas.forEach(uso => {
         const item = document.createElement('li');
         item.className = 'servicio-repuestos__item';
-        const nombre = document.createElement('span');
-        nombre.textContent = p.name + (p.quantity > 1 ? ' ×' + p.quantity : '');
+
+        const existe = this.inventario.some(p => Number(p.id) === Number(uso.partId));
+        let nombre;
+        if (existe) {
+          nombre = document.createElement('a');
+          nombre.href = '#/part/' + uso.partId;
+        } else {
+          nombre = document.createElement('span');
+        }
+        nombre.textContent = uso.name + ' ×' + uso.quantity;
+
         const costo = document.createElement('strong');
-        costo.textContent = Dinero.formatear(p.totalCost);
+        costo.textContent = Dinero.formatear(uso.totalCost);
+
         const quitar = document.createElement('button');
         quitar.type = 'button';
         quitar.className = 'servicio-repuestos__quitar';
-        quitar.dataset.accion = 'desasociar';
-        quitar.dataset.partId = String(p.id);
-        quitar.textContent = 'Desasociar';
+        quitar.dataset.accion = 'quitar-repuesto';
+        quitar.dataset.partId = String(uso.partId);
+        quitar.textContent = 'Quitar';
+
         item.append(nombre, costo, quitar);
         lista.appendChild(item);
       });
@@ -335,7 +338,7 @@ class VistaServicioDetalle {
     return seccion;
   }
 
-  // Registra Editar, estado, eliminar, registrar repuesto y desasociar.
+  // Registra Editar, estado, eliminar, agregar y quitar repuesto.
   configurarEventos() {
     this.escuchar(this.raiz, 'click', evento => {
       const boton = evento.target.closest('button[data-accion]');
@@ -344,14 +347,24 @@ class VistaServicioDetalle {
       if (accion === 'editar') this.abrirEditar(boton);
       else if (accion === 'estado') this.alternarEstado();
       else if (accion === 'eliminar') this.componentes.dialogo.abrir(boton);
-      else if (accion === 'registrar-repuesto') this.componentes.modalRepuesto.abrir(boton);
-      else if (accion === 'desasociar') this.desasociar(Number(boton.dataset.partId));
+      else if (accion === 'agregar-repuesto') this.abrirAgregar(boton);
+      else if (accion === 'quitar-repuesto') this.quitarRepuesto(Number(boton.dataset.partId));
     });
+  }
+
+  // Abre el modal para agregar un repuesto del inventario.
+  abrirAgregar(boton) {
+    const conStock = this.inventario.filter(p => (Number(p.stock) || 0) > 0);
+    if (conStock.length === 0) {
+      this.componentes.toast.mostrar('No hay repuestos con stock en el inventario.', 'error');
+      return;
+    }
+    this.componentes.modalAgregar.abrir(boton);
   }
 
   // Abre el modal de edición con el formulario prellenado.
   abrirEditar(boton) {
-    const form = FormularioServicio.crear(this.servicio, this.vehiculosActivos);
+    const form = FormularioServicio.crear(this.servicio, this.vehiculosActivos, this.inventario);
     const guardar = document.createElement('button');
     guardar.type = 'submit';
     guardar.className = 'formulario__guardar';
@@ -404,33 +417,35 @@ class VistaServicioDetalle {
     location.hash = '#/services';
   }
 
-  // Crea un repuesto y lo asocia al servicio.
+  // Agrega unidades de un repuesto del inventario al servicio.
   async guardarRepuesto() {
-    const datos = this.leerRepuesto();
-    if (!datos.name) {
-      this.componentes.toast.mostrar('El nombre del repuesto es obligatorio.', 'error');
+    const form = this.componentes.modalAgregar.cuerpo.querySelector('form');
+    const partId = Number(form.elements['partId'].value);
+    const cantidad = Math.max(1, Math.floor(Number(form.elements['quantity'].value) || 1));
+    if (!partId) {
+      this.componentes.toast.mostrar('Elige un repuesto del inventario.', 'error');
       return;
     }
     try {
-      await Repuestos.crear(datos, this.id);
+      await Servicios.agregarRepuesto(this.id, partId, cantidad);
     } catch (error) {
-      this.componentes.toast.mostrar(error.message || 'No se pudo guardar el repuesto.', 'error');
+      this.componentes.toast.mostrar(error.message || 'No se pudo agregar el repuesto.', 'error');
       return;
     }
-    this.componentes.modalRepuesto.cerrar();
+    this.componentes.modalAgregar.cerrar();
     this.componentes.toast.mostrar('Repuesto agregado.', 'exito');
     this.cargar();
   }
 
-  // Desasocia un repuesto del servicio.
-  async desasociar(partId) {
+  // Quita un repuesto del servicio y repone su stock.
+  async quitarRepuesto(partId) {
     try {
-      await Servicios.desasociarRepuesto(this.id, partId);
+      await Servicios.quitarRepuesto(this.id, partId);
     } catch (error) {
-      this.componentes.toast.mostrar(error.message || 'No se pudo desasociar el repuesto.', 'error');
+      this.componentes.toast.mostrar(error.message || 'No se pudo quitar el repuesto.', 'error');
       return;
     }
-    this.componentes.toast.mostrar('Repuesto desasociado.', 'exito');
+    this.componentes.toast.mostrar('Repuesto quitado y devuelto al inventario.', 'exito');
     this.cargar();
   }
 

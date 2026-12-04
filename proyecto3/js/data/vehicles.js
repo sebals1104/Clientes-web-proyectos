@@ -107,23 +107,26 @@ const Vehiculos = {
     return todos.sort((a, b) => a.alias.localeCompare(b.alias, 'es', { sensitivity: 'base' }));
   },
 
-  // Elimina el vehículo y todo su historial en una sola transacción.
-  // Devuelve el detalle del impacto para mostrarlo antes de confirmar.
+  // Elimina el vehículo y su historial (servicios y cargas) en una sola
+  // transacción. Los repuestos usados vuelven al inventario. Devuelve el impacto.
   async eliminar(id) {
     return DB.enTransaccion(['vehicles', 'services', 'parts', 'fuelLogs'], 'readwrite', async stores => {
       const vehiculo = await pedir(stores.vehicles.get(Number(id)));
       if (!vehiculo) throw new Error('El vehículo no existe.');
 
       const servicios = await pedir(stores.services.index('vehicleId').getAll(Number(id)));
-      const repuestos = await pedir(stores.parts.index('vehicleId').getAll(Number(id)));
       const cargas = await pedir(stores.fuelLogs.index('vehicleId').getAll(Number(id)));
 
-      servicios.forEach(s => stores.services.delete(s.id));
-      repuestos.forEach(p => stores.parts.delete(p.id));
+      for (const servicio of servicios) {
+        for (const uso of (servicio.partsUsed || [])) {
+          await Repuestos.ajustarStockTx(stores, uso.partId, Number(uso.quantity) || 0);
+        }
+        stores.services.delete(servicio.id);
+      }
       cargas.forEach(c => stores.fuelLogs.delete(c.id));
       stores.vehicles.delete(Number(id));
 
-      return { servicios: servicios.length, repuestos: repuestos.length, cargas: cargas.length };
+      return { servicios: servicios.length, cargas: cargas.length };
     });
   }
 };

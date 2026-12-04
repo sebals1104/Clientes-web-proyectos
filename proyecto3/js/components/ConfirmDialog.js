@@ -51,9 +51,12 @@ class ConfirmDialog extends Modal {
   }
 
   // Emite el evento de confirmación, ejecuta el callback y cierra.
+  // Si un oyente llama a preventDefault(), el diálogo permanece abierto.
   confirmar() {
     if (!this.raiz) return;
-    this.raiz.dispatchEvent(new CustomEvent('confirmar', { bubbles: true }));
+    const evento = new CustomEvent('confirmar', { bubbles: true, cancelable: true });
+    this.raiz.dispatchEvent(evento);
+    if (evento.defaultPrevented) return;
     if (typeof this.props.alConfirmar === 'function') this.props.alConfirmar();
     this.cerrar();
   }

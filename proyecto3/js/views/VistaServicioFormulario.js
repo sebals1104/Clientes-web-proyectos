@@ -28,28 +28,33 @@ class VistaServicioFormulario {
     return raiz;
   }
 
-  // Carga los vehículos activos y pinta el formulario.
+  // Carga los vehículos activos y el inventario, y pinta el formulario.
   async cargar() {
     this.raiz.replaceChildren();
     const carga = new LoadingState(this.raiz, { texto: 'Preparando formulario…' });
     carga.crear();
 
     let vehiculos;
+    let partes;
     try {
-      vehiculos = (await Vehiculos.listar()).filter(v => v.active !== false);
+      [vehiculos, partes] = await Promise.all([
+        Vehiculos.listar(),
+        Repuestos.listar()
+      ]);
+      vehiculos = vehiculos.filter(v => v.active !== false);
     } catch (error) {
       if (this.destruido) return;
       this.raiz.replaceChildren();
-      const estado = new ErrorState(this.raiz, { mensaje: error.message || 'No se pudieron cargar los vehículos.' });
+      const estado = new ErrorState(this.raiz, { mensaje: error.message || 'No se pudieron cargar los datos.' });
       estado.crear();
       return;
     }
     if (this.destruido) return;
-    this.render(vehiculos);
+    this.render(vehiculos, partes);
   }
 
   // Pinta el formulario o el estado vacío si no hay vehículos activos.
-  render(vehiculos) {
+  render(vehiculos, partes) {
     this.raiz.replaceChildren();
 
     const acciones = document.createElement('div');
@@ -72,7 +77,7 @@ class VistaServicioFormulario {
       return;
     }
 
-    this.formulario = FormularioServicio.crear(null, vehiculos);
+    this.formulario = FormularioServicio.crear(null, vehiculos, partes);
     const guardar = document.createElement('button');
     guardar.type = 'submit';
     guardar.className = 'formulario__guardar';

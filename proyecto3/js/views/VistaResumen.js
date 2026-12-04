@@ -197,7 +197,7 @@ class VistaResumen {
     contenedor.appendChild(this.crearIndicador('Combustible', Dinero.formatear(t.gastoCombustible)));
     contenedor.appendChild(this.crearIndicador('Kilómetros recorridos', t.kilometros == null ? '—' : Odometro.formatear(t.kilometros)));
     contenedor.appendChild(this.crearIndicador('Costo por kilómetro', t.costoPorKilometro == null ? '—' : Dinero.formatear(t.costoPorKilometro)));
-    contenedor.appendChild(this.crearIndicador('Repuestos pendientes', Dinero.formatear(t.repuestosPendientes), 'informativo'));
+    contenedor.appendChild(this.crearIndicador('Valor de inventario', Dinero.formatear(t.valorInventario), 'informativo'));
     contenedor.appendChild(this.crearIndicador('Mayor gasto', t.vehiculoMayorGasto || '—'));
   }
 

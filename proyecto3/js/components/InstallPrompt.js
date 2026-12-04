@@ -1,6 +1,6 @@
 // Botón de instalación PWA (InstallPrompt) (#72)
 //
-// Muestra un botón accesible para instalar Bitácora como aplicación y lo oculta
+// Muestra un botón accesible para instalar En Marcha como aplicación y lo oculta
 // una vez instalada o cuando el navegador no ofrece la instalación. El evento
 // nativo lo captura `Instalacion`, compartido con la vista de Ajustes.
 class InstallPrompt {
@@ -22,7 +22,7 @@ class InstallPrompt {
       atributos: {
         type: 'button',
         hidden: '',
-        'aria-label': 'Instalar Bitácora en este dispositivo'
+        'aria-label': 'Instalar En Marcha en este dispositivo'
       },
       hijos: [
         Dom.svg(
