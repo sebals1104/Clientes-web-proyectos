@@ -589,9 +589,14 @@ textarea {
   font-weight: var(--peso-semi);
 }
 
-/* En pantallas angostas la tarjeta se apila: etiqueta y costo arriba,
-   texto a todo el ancho y la acción al final. */
-@media (max-width: 40rem) {
+/* Las listas de registros son contenedores de consulta: la tarjeta se apila
+   cuando su propio ancho es angosto, sin importar el tamaño de la pantalla. */
+.resumen-recientes__lista,
+.historial-lista {
+  container-type: inline-size;
+}
+
+@container (max-width: 34rem) {
   .registro {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
